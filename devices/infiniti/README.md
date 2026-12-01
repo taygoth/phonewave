@@ -1,0 +1,17 @@
+# OnePlus 15 (infiniti)
+
+The phone runs Debian trixie on a mainline-based kernel, booted from RAM
+(`fastboot boot`) with its root on UFS. Denial comes from the Debian
+packages at packages.denialwm.org; this directory holds what the phone adds
+on top of them. `install` copies it, with the parts of `image/rootfs` a
+Debian root can use, into a root filesystem.
+
+| File | What it does |
+|---|---|
+| `rootfs/usr/lib/systemd/system/denial.service.d/50-infiniti.conf` | the display and GPU nodes, the output config, the terminal |
+| `rootfs/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
+| `rootfs/usr/share/infiniti/outputs.conf` | the panel |
+| `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
+
+Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
+allocated memory with VK_EXT_device_memory_report): 26.3 or later.

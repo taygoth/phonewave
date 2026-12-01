@@ -1,0 +1,14 @@
+// The phone wakes from neither power-off nor suspend without a USB cable and
+// fastboot yet: the session may restart the phone, which comes back to
+// Android, but not turn it off or put it to sleep.
+polkit.addRule(function (action, subject) {
+    if (subject.user == "root") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (action.id.indexOf("org.freedesktop.login1.power-off") == 0 ||
+            action.id.indexOf("org.freedesktop.login1.suspend") == 0 ||
+            action.id.indexOf("org.freedesktop.login1.hibernate") == 0 ||
+            action.id.indexOf("org.freedesktop.login1.halt") == 0) {
+        return polkit.Result.NO;
+    }
+});
