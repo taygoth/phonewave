@@ -1,0 +1,3 @@
+# The DWC3 core forbids runtime PM by default; let the USB controller
+# suspend while no cable is attached.
+ACTION=="add", SUBSYSTEM=="platform", KERNEL=="a600000.usb", ATTR{power/control}="auto"
