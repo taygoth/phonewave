@@ -1,7 +1,8 @@
 #!/bin/sh
 # Copies the phone's files, and the parts of image/rootfs a Debian root can
 # use, into the root filesystem ROOT, and names USER as the account Denial
-# runs as. Needs on the phone: denial, dbus-user-session, polkitd.
+# runs as. Needs on the phone: denial, dbus-user-session, polkitd and,
+# for Wi-Fi in Settings, network-manager.
 #   devices/infiniti/install ROOT USER
 set -eu
 root=${1:?root}
@@ -17,6 +18,8 @@ for f in \
     usr/lib/systemd/logind.conf.d/70-phone-power-key.conf \
     usr/lib/systemd/sleep.conf.d/70-phone-no-sleep.conf \
     usr/lib/tmpfiles.d/phonewave-msm.conf \
+    usr/lib/NetworkManager/conf.d/70-phone-dns.conf \
+    usr/lib/NetworkManager/conf.d/70-phone-usb.conf \
     etc/skel/.config/denial/settings.json \
     etc/skel/.config/denial/welcome; do
   install -Dm644 "$image/$f" "$root/$f"
@@ -40,3 +43,11 @@ if [ ! -e "$root$home/.config/denial/settings.json" ]; then
   chroot "$root" chown -R "$user:" "$home/.config"
 fi
 chroot "$root" systemctl enable denial.service >/dev/null
+# Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
+# connections without asking for a password.
+if chroot "$root" getent group netdev >/dev/null; then
+  chroot "$root" usermod -a -G netdev "$user"
+fi
+if [ -e "$root/usr/lib/systemd/system/NetworkManager.service" ]; then
+  chroot "$root" systemctl enable NetworkManager.service >/dev/null
+fi
