@@ -15,3 +15,8 @@ Debian root can use, into a root filesystem.
 
 Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
 allocated memory with VK_EXT_device_memory_report): 26.3 or later.
+
+The clock needs no rtc-offset service: the kernel keeps the RTC's offset in
+PMK8850 SDAM2 at 0x7c, as on nx809j. Wi-Fi in Settings goes through
+NetworkManager, which `install` turns on with Phonewave's DNS and USB
+settings; systemd-networkd keeps usb0.
