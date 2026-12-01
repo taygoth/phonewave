@@ -1,0 +1,42 @@
+#!/bin/sh
+# Copies the phone's files, and the parts of image/rootfs a Debian root can
+# use, into the root filesystem ROOT, and names USER as the account Denial
+# runs as. Needs on the phone: denial, dbus-user-session, polkitd.
+#   devices/infiniti/install ROOT USER
+set -eu
+root=${1:?root}
+user=${2:?user}
+here=$(cd "$(dirname "$0")" && pwd)
+image=$here/../../image/rootfs
+
+# What every phone shares that is not Arch's: the unit, the session's device
+# permissions, logind's and sleep's settings, the user's Denial defaults.
+for f in \
+    usr/lib/systemd/system/denial.service \
+    usr/lib/udev/rules.d/70-phone-session.rules \
+    usr/lib/systemd/logind.conf.d/70-phone-power-key.conf \
+    usr/lib/systemd/sleep.conf.d/70-phone-no-sleep.conf \
+    usr/lib/tmpfiles.d/phonewave-msm.conf \
+    etc/skel/.config/denial/settings.json \
+    etc/skel/.config/denial/welcome; do
+  install -Dm644 "$image/$f" "$root/$f"
+done
+(cd "$here/rootfs" && find . -type f) | while read -r f; do
+  install -Dm644 "$here/rootfs/$f" "$root/$f"
+done
+
+uid=$(chroot "$root" id -u "$user")
+install -Dm644 /dev/stdin "$root/etc/systemd/system/denial.service.d/user.conf" <<EOF
+[Service]
+User=$user
+Group=$user
+Environment=XDG_RUNTIME_DIR=/run/user/$uid
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus
+EOF
+home=$(chroot "$root" getent passwd "$user" | cut -d: -f6)
+if [ ! -e "$root$home/.config/denial/settings.json" ]; then
+  install -d "$root$home/.config/denial"
+  cp "$image/etc/skel/.config/denial/settings.json" "$root$home/.config/denial/"
+  chroot "$root" chown -R "$user:" "$home/.config"
+fi
+chroot "$root" systemctl enable denial.service >/dev/null
