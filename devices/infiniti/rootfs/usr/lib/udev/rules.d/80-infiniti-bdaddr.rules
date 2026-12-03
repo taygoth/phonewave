@@ -1,0 +1,2 @@
+# The WCN7860 Bluetooth controller needs its address set before use.
+ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="infiniti-bdaddr.service"
