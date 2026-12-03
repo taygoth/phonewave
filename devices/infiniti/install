@@ -44,6 +44,13 @@ if [ ! -e "$root$home/.config/denial/settings.json" ]; then
 fi
 chroot "$root" systemctl enable denial.service >/dev/null
 chroot "$root" systemctl enable infiniti-adsp.service >/dev/null
+# The sensors: hexagonrpcd has no [Install] section; steinerd has.
+if [ -e "$root/usr/lib/systemd/system/hexagonrpcd.service" ]; then
+  install -d "$root/etc/systemd/system/multi-user.target.wants"
+  ln -sf /usr/lib/systemd/system/hexagonrpcd.service \
+    "$root/etc/systemd/system/multi-user.target.wants/hexagonrpcd.service"
+  chroot "$root" systemctl enable steinerd.service >/dev/null
+fi
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
 # connections without asking for a password.
 if chroot "$root" getent group netdev >/dev/null; then
