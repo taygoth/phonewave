@@ -43,6 +43,7 @@ if [ ! -e "$root$home/.config/denial/settings.json" ]; then
   chroot "$root" chown -R "$user:" "$home/.config"
 fi
 chroot "$root" systemctl enable denial.service >/dev/null
+chroot "$root" systemctl enable infiniti-adsp.service >/dev/null
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
 # connections without asking for a password.
 if chroot "$root" getent group netdev >/dev/null; then
