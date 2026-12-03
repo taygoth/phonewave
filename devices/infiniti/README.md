@@ -38,3 +38,19 @@ serve them; `stock-sensors` finds the configuration in the erofs `vendor` and
 The core has no `ambient_light`: steinerd reads the illuminance from
 `wise_rgb`. The sensor axes are the screen's, so the tail needs no
 `steinerd/top`.
+
+The speakers are two TFA9865 amplifiers on the primary MI2S, the top one on
+the left slot and the bottom one on the right, as on stock. Their data line is
+SD1. Stock protects them with NXP's algorithm on the ADSP; there is none here,
+so keep the volume low. The ADSP's AudioReach topology is
+`audio/OnePlus-15.m4`, built with the macros of linux-msm's
+audioreach-topology:
+
+```
+L=~/.cache/phonewave/src/audioreach-topology
+O=~/.cache/phonewave/infiniti/audio
+m4 -I $L audio/OnePlus-15.m4 > $O/OnePlus-15.conf
+alsatplg -c $O/OnePlus-15.conf -o $O/OnePlus-15-tplg.bin
+```
+
+It goes to `/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin`.
