@@ -231,6 +231,13 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("usage: stock-sensors DIR")
     booted = booted_slot()
+    if not booted:
+        # A kernel booted with its own command line names no slot: take the
+        # first one that has the files.
+        for slot in ("_a", "_b"):
+            if stage(sys.argv[1], slot, " (no slot on the command line)"):
+                return
+        sys.exit("stock-sensors: no vendor with etc/sensors/config in super")
     other = {"_a": "_b", "_b": "_a"}.get(booted)
     if stage(sys.argv[1], booted):
         return
