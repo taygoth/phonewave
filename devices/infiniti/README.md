@@ -13,6 +13,7 @@ Debian root can use, into a root filesystem.
 | `rootfs/usr/share/infiniti/outputs.conf` | the panel |
 | `rootfs/usr/lib/systemd/system/infiniti-bdaddr.service`, `rootfs/usr/lib/udev/rules.d/80-infiniti-bdaddr.rules` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
 | `rootfs/usr/lib/systemd/system/infiniti-adsp.service` | starts the ADSP once the root filesystem holds its firmware: the built-in remoteproc driver asks for it before that |
+| `rootfs/usr/lib/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
 | `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
 
 Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
@@ -29,3 +30,11 @@ and `adsp_dtb.mbn`, squashed from `adsp.mdt` and `adsp_dtb.mdt` in the phone's
 
 Bluetooth needs bluez and the WCN7860 firmware `qca/brhbtfw20.mbn` and
 `qca/brhbtnv20.bin` from the phone's `bluetooth` partition.
+
+The sensors (lsm6dsv, ak09919, tcs3760 proximity and under-display colour
+sensor) sit on the ADSP. hexagonrpcd and steinerd from `services/sensors`
+serve them; `stock-sensors` finds the configuration in the erofs `vendor` and
+`odm` in `super` and in `persist`, with no slot on this kernel's command line.
+The core has no `ambient_light`: steinerd reads the illuminance from
+`wise_rgb`. The sensor axes are the screen's, so the tail needs no
+`steinerd/top`.
