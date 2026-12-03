@@ -1,0 +1,14 @@
+[Unit]
+Description=Set the Bluetooth address of the WCN7860
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+# The controller has no address of its own and comes up unconfigured; the
+# phone's address, read from Android once, is kept in /etc/infiniti/bdaddr.
+ConditionPathExists=/etc/infiniti/bdaddr
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+# btmgmt quits on EOF before the reply comes, so keep its stdin open
+# (sleep); it can also hang on a busy controller, so kill it on timeout.
+ExecStart=/bin/sh -c 'a=$(cat /etc/infiniti/bdaddr); for i in $(seq 20); do sleep 6 | timeout -s KILL 5 btmgmt --timeout 3 --index 0 public-addr "$a" | grep -q "Set Public Address complete" && exit 0; sleep 1; done; exit 1'
+TimeoutStartSec=300

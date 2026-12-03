@@ -11,6 +11,7 @@ Debian root can use, into a root filesystem.
 | `rootfs/usr/lib/systemd/system/denial.service.d/50-infiniti.conf` | the display and GPU nodes, the output config, the terminal |
 | `rootfs/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
 | `rootfs/usr/share/infiniti/outputs.conf` | the panel |
+| `rootfs/usr/lib/systemd/system/infiniti-bdaddr.service`, `rootfs/usr/lib/udev/rules.d/80-infiniti-bdaddr.rules` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
 | `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
 
 Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
@@ -20,3 +21,6 @@ The clock needs no rtc-offset service: the kernel keeps the RTC's offset in
 PMK8850 SDAM2 at 0x7c, as on nx809j. Wi-Fi in Settings goes through
 NetworkManager, which `install` turns on with Phonewave's DNS and USB
 settings; systemd-networkd keeps usb0.
+
+Bluetooth needs bluez and the WCN7860 firmware `qca/brhbtfw20.mbn` and
+`qca/brhbtnv20.bin` from the phone's `bluetooth` partition.
