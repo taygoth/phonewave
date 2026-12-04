@@ -17,6 +17,9 @@ Installing fastrpc adds the CDSP libraries, listener and udev rule.
   /usr/share/qcom/conf.d/oneplus-pad3.yaml, so the CDSP finds its files in
   /run/dsp/cdsp on a fresh installation.
 - Programs that use FastRPC run as a member of the fastrpc group.
+- Phones that run Debian build fastrpc-audio as a Debian package with
+  `build-deb OUTDIR`, on an arm64 Debian: the same files from the same
+  release.
 
 Smoke test, with the test program and skeletons of the upstream source tree
 built for the phone (repository test/: v75 skeletons run on the v79 CDSP):
