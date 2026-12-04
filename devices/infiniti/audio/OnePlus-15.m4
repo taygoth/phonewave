@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # AudioReach topology for the OnePlus 15: the two TFA9865 speaker amplifiers
 # on the primary MI2S, data line SD1, 32-bit slots, protected by NXP's
-# SpeakerBoost modules on the ADSP. The amplifiers send their current and
+# SpeakerBoost modules on the ADSP and followed by the vendor's
+# post-processing module, as on stock. The amplifiers send their current and
 # voltage back on SD0; the TX module takes them and hands them to the RX
 # module over a control link. Built with the audioreach-topology macros into
 # a configuration the phone completes from its own ACDB and calibration; see
@@ -34,16 +35,16 @@ STREAM_SG_PCM_ADD(audioreach/subgraph-stream-capture.m4, FRONTEND_DAI_MULTIMEDIA
 #
 # Device SubGraphs for the Primary MI2S backend
 #
-#         _____________________________________________
-#        |                 Sub Graph 2                 |
-# Mixer -| [LOG] -> [MFC] -> [TFADSP_RX] -> [I2S SD1]  |
-#        |_____________________________________________|
+#         ______________________________________________________
+#        |                     Sub Graph 2                      |
+# Mixer -| [LOG] -> [MFC] -> [TFADSP_RX] -> [NLC] -> [I2S SD1]  |
+#        |______________________________________________________|
 #                                 ^ control link
-#         ________________________|____________________
-#        |                 Sub Graph 3                 |
-#        | [I2S SD0] -> [SPLITTER] -> [TFADSP_TX]      |
-#        |                        `-> [LOG]            |- MultiMedia2
-#        |_____________________________________________|
+#         ________________________|_____________________________
+#        |                     Sub Graph 3                      |
+#        | [I2S SD0] -> [SPLITTER] -> [TFADSP_TX]               |
+#        |                        `-> [LOG]                     |- MultiMedia2
+#        |______________________________________________________|
 #
 dnl Primary MI2S Playback: top amplifier on the left slot, bottom on the right
 DEVICE_SG_ADD(subgraph-device-i2s-sb-playback.m4, `Primary', PRIMARY_MI2S_RX,

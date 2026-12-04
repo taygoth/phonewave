@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: BSD-3-Clause
-dnl Device sub-graph for the OnePlus 15 speakers with the NXP TFA DSP RX module.
-dnl Based on the audioreach-topology
-dnl subgraph-device-i2s-mfc-playback.m4 (Linaro, BSD-3-Clause); the RX module
-dnl sits before the I2S sink as in the stock ACDB sub-graph 0xB0000002, which
-dnl also has a limiter, a vendor post-processing module and a splitter that
-dnl this one leaves out:
+dnl Device sub-graph for the OnePlus 15 speakers with the NXP TFA DSP RX module
+dnl and the vendor's post-processing module after it. Based on the
+dnl audioreach-topology subgraph-device-i2s-mfc-playback.m4 (Linaro,
+dnl BSD-3-Clause); the two modules sit before the I2S sink as in the stock ACDB
+dnl sub-graph 0xB0000002, which also has a limiter and a splitter that this one
+dnl leaves out:
 dnl
-dnl   Mixer -> [LOG] -> [MFC] -> [TFADSP_RX 0x40CC] -> [I2S_SINK]
+dnl   Mixer -> [LOG] -> [MFC] -> [TFADSP_RX 0x40CC] -> [NLC 0x44FA] -> [I2S_SINK]
 dnl
-dnl The RX module keeps its stock instance ID, which its ACDB configuration
+dnl Both modules keep their stock instance IDs, which their ACDB configuration
 dnl and the control link to the TX module name.
 include(`audioreach/audioreach.m4') dnl
 include(`util/pcm.m4') dnl
@@ -23,6 +23,7 @@ undefine(`LOG_MODULE_IID') dnl
 undefine(`I2S_MODULE_IID') dnl
 undefine(`MFC_MODULE_IID') dnl
 undefine(`TFADSP_RX_MODULE_IID') dnl
+undefine(`NLC_MODULE_IID') dnl
 undefine(`SG_INDEX') dnl
 undefine(`CONTAINER_INDEX') dnl
 undefine(`MOD_INDEX') dnl
@@ -45,6 +46,7 @@ define(`LOG_MODULE_IID', MOD_IID_START) dnl
 define(`MFC_MODULE_IID', eval(MOD_IID_START + 1)) dnl
 define(`I2S_MODULE_IID', eval(MOD_IID_START + 2)) dnl
 define(`TFADSP_RX_MODULE_IID', 16588) dnl 0x40CC
+define(`NLC_MODULE_IID', 17658) dnl 0x44FA
 define(`SG_INDEX', 1) dnl
 define(`CONTAINER_INDEX', 1) dnl
 define(`MOD_INDEX', 1) dnl
@@ -67,7 +69,7 @@ SectionVendorTuples."NAME_PREFIX.tfadsp_rx1_tuples" {
                 AR_TKN_U32_MODULE_SRC_OP_PORT_ID "1"
                 AR_TKN_U32_MODULE_DST_IN_PORT_ID "2"
                 AR_TKN_U32_MODULE_SRC_INSTANCE_ID STR(TFADSP_RX_MODULE_IID)
-                AR_TKN_U32_MODULE_DST_INSTANCE_ID STR(I2S_MODULE_IID)
+                AR_TKN_U32_MODULE_DST_INSTANCE_ID STR(NLC_MODULE_IID)
         }
 }
 
@@ -77,7 +79,7 @@ SectionData."NAME_PREFIX.tfadsp_rx1_data" {
 
 OP15_SB_CONTROL_LINK(`NAME_PREFIX.tfadsp_rx1_ctl', 0x00006091)
 
-OP15_SB_AMDB(`NAME_PREFIX.tfadsp_rx1_amdb')
+OP15_SB_AMDB_RX(`NAME_PREFIX.tfadsp_rx1_amdb')
 
 dnl The RX module's configuration, from the phone's own ACDB and factory
 dnl calibration: speaker-topology fills it in on the phone.
@@ -97,6 +99,47 @@ SectionWidget."NAME_PREFIX.tfadsp_rx1" {
                 "NAME_PREFIX.tfadsp_rx1_ctl_data"
                 "NAME_PREFIX.tfadsp_rx1_amdb"
                 "NAME_PREFIX.tfadsp_rx1_cfg"
+        ]
+}
+
+SectionVendorTuples."NAME_PREFIX.nlc1_tuples" {
+        tokens "audioreach_tokens"
+
+        tuples."word.u32_data" {
+                AR_TKN_U32_MODULE_INSTANCE_ID STR(NLC_MODULE_IID)
+                AR_TKN_U32_MODULE_ID "0x11000000"
+                AR_TKN_U32_MODULE_MAX_IP_PORTS "1"
+                AR_TKN_U32_MODULE_MAX_OP_PORTS "1"
+                AR_TKN_U32_MODULE_SRC_OP_PORT_ID "1"
+                AR_TKN_U32_MODULE_DST_IN_PORT_ID "2"
+                AR_TKN_U32_MODULE_SRC_INSTANCE_ID STR(NLC_MODULE_IID)
+                AR_TKN_U32_MODULE_DST_INSTANCE_ID STR(I2S_MODULE_IID)
+        }
+}
+
+SectionData."NAME_PREFIX.nlc1_data" {
+        tuples "NAME_PREFIX.nlc1_tuples"
+}
+
+OP15_SB_AMDB_NLC(`NAME_PREFIX.nlc1_amdb')
+
+dnl The post-processing module's configuration, from the phone's own ACDB:
+dnl speaker-topology fills it in on the phone.
+SectionData."NAME_PREFIX.nlc1_cfg" {
+        words "@NLC_CFG@"
+}
+
+SectionWidget."NAME_PREFIX.nlc1" {
+        index STR(MOD_INDEX)
+        type "buffer"
+        no_pm "true"
+        subseq "10"
+        data [
+                "NAME_PREFIX.sub_graph1_data"
+                "NAME_PREFIX.container1_data"
+                "NAME_PREFIX.nlc1_data"
+                "NAME_PREFIX.nlc1_amdb"
+                "NAME_PREFIX.nlc1_cfg"
         ]
 }
 
@@ -146,7 +189,8 @@ SectionGraph."NAME_PREFIX.1 MIXER_PREFIX Graph" {
                 "NAME_PREFIX.logger1, , MIXER_PREFIX Audio Mixer"
                 "NAME_PREFIX.mfc1, , NAME_PREFIX.logger1"
                 "NAME_PREFIX.tfadsp_rx1, , NAME_PREFIX.mfc1"
-                "NAME_PREFIX.i2s_rx1, , NAME_PREFIX.tfadsp_rx1"
+                "NAME_PREFIX.nlc1, , NAME_PREFIX.tfadsp_rx1"
+                "NAME_PREFIX.i2s_rx1, , NAME_PREFIX.nlc1"
                 "DEVICE_NAME MI2S Playback, , NAME_PREFIX.i2s_rx1"
         ]
 }
