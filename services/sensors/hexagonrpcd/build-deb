@@ -1,0 +1,58 @@
+#!/bin/sh
+# Builds hexagonrpcd as a Debian package, for the phones that run Debian
+# (devices/infiniti): the same files as image/recipes/hexagonrpcd, from the
+# same upstream commit with the same patches. Run on an arm64 Debian with
+# build-essential, meson, ninja-build, pkgconf, curl and libjson-c-dev.
+#   services/sensors/hexagonrpcd/build-deb OUTDIR
+set -eu
+out=$(realpath "${1:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
+commit=da7a3742ab8d5273a281b70ee11f16fb2cb6a690
+sha=651ab53dcf92a2766ba6ec42cac2ccdbd67382da5211b14c5fa33b618153c435
+# The upstream version, then the number of Phonewave commits under this
+# directory, as the Arch package.
+rev=$(git -C "$here" rev-list --count HEAD -- . 2>/dev/null || echo 0)
+ver=0.5.0.r$rev
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "build-deb: needs an arm64 Debian" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+curl -fsSL -o hexagonrpc.tar.gz "https://github.com/linux-msm/hexagonrpc/archive/$commit.tar.gz"
+echo "$sha  hexagonrpc.tar.gz" | sha256sum -c --quiet
+tar xzf hexagonrpc.tar.gz
+for p in "$here"/*.patch; do
+  patch -d "hexagonrpc-$commit" -Np1 -s < "$p"
+done
+meson setup build "hexagonrpc-$commit" --prefix=/usr --libexecdir=lib --buildtype=release
+meson compile -C build hexagonrpcd sscregistrygen
+
+pkg=$work/pkg
+install -Dm755 build/hexagonrpcd/hexagonrpcd -t "$pkg/usr/bin"
+install -d "$pkg/usr/lib"
+install -m755 build/libhexagonrpc/libhexagonrpc.so.0.5 "$pkg/usr/lib/"
+install -Dm755 "$here/stock-sensors" -t "$pkg/usr/lib/hexagonrpcd"
+install -m755 build/tools/sscregistrygen "$pkg/usr/lib/hexagonrpcd/"
+install -Dm644 "$here/hexagonrpcd.service" "$here/hexagonrpcd-stock-sensors.service" \
+  -t "$pkg/usr/lib/systemd/system"
+install -Dm644 "$here/70-hexagonrpcd.rules" -t "$pkg/usr/lib/udev/rules.d"
+install -Dm644 "hexagonrpc-$commit/COPYING" "$pkg/usr/share/doc/hexagonrpcd/copyright"
+install -Dm644 "$here/README.md" "$pkg/usr/share/doc/hexagonrpcd/README.phonewave.md"
+
+install -d "$pkg/DEBIAN"
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: hexagonrpcd
+Version: $ver-0
+Architecture: arm64
+Maintainer: Phonewave
+Depends: libc6, libjson-c5, python3, dmsetup, util-linux, mount
+Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
+Homepage: https://github.com/linux-msm/hexagonrpc
+Description: FastRPC server that hands the ADSP's sensor drivers their configuration
+ linux-msm's hexagonrpcd with Phonewave's patches, and stock-sensors, which
+ stages the stock sensor configuration from the phone's own vendor and odm.
+EOF
+cat > "$pkg/DEBIAN/triggers" <<EOF
+activate-noawait ldconfig
+EOF
+dpkg-deb --root-owner-group --build "$pkg" "$out/hexagonrpcd_$ver-0_arm64.deb"

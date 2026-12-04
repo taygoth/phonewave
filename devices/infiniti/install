@@ -5,7 +5,8 @@
 # packages. Needs on the phone: denial, dbus-user-session, polkitd, for
 # Wi-Fi in Settings network-manager, for sound pipewire, pipewire-pulse,
 # wireplumber and alsa-ucm-conf, and for the speaker topology python3 and
-# alsa-utils.
+# alsa-utils; and hexagonrpcd, steinerd and fastrpc-audio, from build-deb
+# under services/sensors and services/dsp/fastrpc.
 #   devices/infiniti/install ROOT USER
 set -eu
 root=${1:?root}

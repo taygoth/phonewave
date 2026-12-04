@@ -93,6 +93,9 @@ sudo systemctl enable --now steinerd
 ```
 
 `build-aarch64.sh` cross-builds for the phones against the workspace sysroot.
+Phones that run Debian build steinerd as a Debian package with
+`build-deb OUTDIR`, on an arm64 Debian: the same files through the same
+`make install`.
 
 ## API
 

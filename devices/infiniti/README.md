@@ -10,6 +10,12 @@ it in a Debian root, with what Arch's packages would bring that Debian has
 not: the parts of `image/rootfs` a Debian root can use, the card's UCM
 profile and the account Denial runs as.
 
+The image's own services come to Debian as packages built on an arm64
+Debian from the same sources as Arch's: `services/sensors/hexagonrpcd`,
+`services/sensors/steinerd` and `services/dsp/fastrpc` each have a
+`build-deb OUTDIR`. Install the three with `apt install ./NAME.deb`, which
+brings their dependencies, before running `install`.
+
 | File | What it does |
 |---|---|
 | `rootfs/usr/lib/systemd/system/denial.service.d/50-infiniti.conf` | the display and GPU nodes, the output config, the terminal |
@@ -83,6 +89,4 @@ PipeWire sets the volume in software, as on the other phones.
 NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
 stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`
 read-only at `/run/infiniti/odm`, and adsprpcd, from `services/dsp/fastrpc`,
-serves them to the ADSP's audio domain. Debian has no fastrpc package: build
-one on an arm64 Debian with `services/dsp/fastrpc/build-deb` and install it
-before running `install`, which turns `adsprpcd_audiopd.service` on.
+serves them to the ADSP's audio domain.
