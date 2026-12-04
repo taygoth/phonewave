@@ -3,8 +3,12 @@
 The phone runs Debian trixie on a mainline-based kernel, booted from RAM
 (`fastboot boot`) with its root on UFS. Denial comes from the Debian
 packages at packages.denialwm.org; this directory holds what the phone adds
-on top of them. `install` copies it, with the parts of `image/rootfs` a
-Debian root can use, into a root filesystem.
+on top of them. `rootfs/` holds the phone's files and the links that turn
+its services on, as on every device: `make install-device DEVICE=infiniti`
+puts it in an Arch root, whose image packages bring the rest. `install` puts
+it in a Debian root, with what Arch's packages would bring that Debian has
+not: the parts of `image/rootfs` a Debian root can use, the card's UCM
+profile and the account Denial runs as.
 
 | File | What it does |
 |---|---|
@@ -17,6 +21,8 @@ Debian root can use, into a root filesystem.
 | `rootfs/usr/lib/systemd/system/infiniti-odm.service`, `rootfs/usr/lib/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
 | `rootfs/usr/lib/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
 | `rootfs/usr/lib/systemd/system/infiniti-speaker-topology.service`, `rootfs/usr/lib/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
+| `rootfs/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
+| `rootfs/usr/lib/systemd/system/*.target.wants/` | turn on the ADSP, the speaker topology, hexagonrpcd, steinerd and the audio domain's adsprpcd |
 | `rootfs/usr/lib/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
 | `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
 
@@ -51,11 +57,11 @@ data, the RX module in front of the amplifiers gets it over a control link
 and limits what the speakers are sent. The ADSP's AudioReach topology is
 `audio/OnePlus-15.m4`; `audio/OnePlus-15-nosb.m4` is the same without
 protection. `audio/build` turns them, with the macros of linux-msm's
-audioreach-topology, into a configuration and a topology:
+audioreach-topology, into a configuration and a topology in the root's
+`/usr/lib/infiniti`:
 
 ```
-audio/build ~/.cache/phonewave/src/audioreach-topology ~/.cache/phonewave/infiniti/audio
-TOPOLOGY=~/.cache/phonewave/infiniti/audio devices/infiniti/install ROOT USER
+devices/infiniti/audio/build ~/.cache/phonewave/src/audioreach-topology ROOT/usr/lib/infiniti
 ```
 
 The modules' configuration is the vendor's: it is not in this repository.
