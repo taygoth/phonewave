@@ -106,7 +106,7 @@ SectionData."NAME_PREFIX.tfadsp_tx1_data" {
         tuples "NAME_PREFIX.tfadsp_tx1_tuples"
 }
 
-OP15_SB_AMDB(`NAME_PREFIX.tfadsp_tx1_amdb')
+OP15_SB_AMDB_TX(`NAME_PREFIX.tfadsp_tx1_amdb')
 
 OP15_SB_CONTROL_LINK(`NAME_PREFIX.tfadsp_tx1_ctl', 0x00006090)
 

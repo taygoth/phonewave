@@ -4,16 +4,17 @@
 
     speaker-topology
 
-The AudioReach topology with NXP's SpeakerBoost modules,
-/usr/lib/infiniti/OnePlus-15.conf (audio/OnePlus-15.m4 run through m4),
-leaves the modules' configuration as the placeholders @TFADSP_RX_CFG@ and
-@TFADSP_TX_CFG@. On the first start this fills them from the stock ACDB in
-odm, as the stock audio HAL sends them when it opens the speaker: the default
-scene (key 0xEF000000 = 0) of the speaker sub-graph for the RX module, the VI
-sub-graph's for the TX module. The two speakers' factory resistance, from
-persist's media/tfa_cali.bin, replaces the ACDB's 7.4 ohm in the RX module's
-SET_RE25C. alsatplg builds the result into /var/lib/infiniti, and later starts
-use it. Both partitions are only read.
+The AudioReach topology with NXP's SpeakerBoost modules and the vendor's
+post-processing module, /usr/lib/infiniti/OnePlus-15.conf
+(audio/OnePlus-15.m4 run through m4), leaves the modules' configuration as
+the placeholders @TFADSP_RX_CFG@, @NLC_CFG@ and @TFADSP_TX_CFG@. On the first
+start this fills them from the stock ACDB in odm, as the stock audio HAL
+sends them when it opens the speaker: the speaker scene's (key 0xEF000000;
+0 for media, 3 for calls) of the speaker sub-graph for the RX and
+post-processing modules, the VI sub-graph's for the TX module. The two
+speakers' factory resistance, from persist's media/tfa_cali.bin, replaces the
+ACDB's 7.4 ohm in the RX module's SET_RE25C. alsatplg builds the result into
+/var/lib/infiniti, and later starts use it. Both partitions are only read.
 
 The kernel asks for qcom/kaanapali/OnePlus-15-tplg.bin, a link to
 /run/infiniti/OnePlus-15-tplg.bin. That points at the built topology or, when
@@ -41,8 +42,10 @@ CALI = "media/tfa_cali.bin"
 SG_SPEAKER = 0xB0000002     # speaker device sub-graph
 SG_VI = 0xB00000D5          # speaker sense (VI) sub-graph
 IID_RX = 0x40CC
+IID_NLC = 0x44FA
 IID_TX = 0x4032
-SCENE_KEY = 0xEF000000      # OPLUS speaker scene; 0 is the default
+SCENE_KEY = 0xEF000000      # OPLUS speaker scene
+SCENE_MEDIA = 0
 PID_RE25 = 0x1800B941       # TFA DSP SB SET_RE25C (00 81 05)
 MODULE_CFG = 0x01001006     # SND_SOC_AR_TPLG_MODULE_CFG_TYPE
 
@@ -171,11 +174,12 @@ def build():
     """Build BUILT; an error message when that is not possible."""
     try:
         acdb = Acdb(ACDB)
-        rx = acdb.calibration(SG_SPEAKER, IID_RX, {SCENE_KEY: 0})
+        rx = acdb.calibration(SG_SPEAKER, IID_RX, {SCENE_KEY: SCENE_MEDIA})
+        nlc = acdb.calibration(SG_SPEAKER, IID_NLC, {SCENE_KEY: SCENE_MEDIA})
         tx = acdb.calibration(SG_VI, IID_TX, {})
     except (OSError, ValueError, KeyError, struct.error) as e:
         return f"cannot read the ACDB: {e}"
-    if len(rx.get(PID_RE25, b"")) != 12 or not tx:
+    if len(rx.get(PID_RE25, b"")) != 12 or not tx or not nlc:
         return "no SpeakerBoost calibration in the ACDB"
 
     re25 = factory_re25()
@@ -191,11 +195,12 @@ def build():
 
     with open(TEMPLATE) as f:
         conf = f.read()
-    for name in ("@TFADSP_RX_CFG@", "@TFADSP_TX_CFG@"):
+    for name, cfg in (("@TFADSP_RX_CFG@", module_cfg(IID_RX, rx)),
+                      ("@NLC_CFG@", module_cfg(IID_NLC, nlc)),
+                      ("@TFADSP_TX_CFG@", module_cfg(IID_TX, tx))):
         if conf.count(name) != 1:
             return f"{TEMPLATE}: no single {name}"
-    conf = conf.replace("@TFADSP_RX_CFG@", module_cfg(IID_RX, rx))
-    conf = conf.replace("@TFADSP_TX_CFG@", module_cfg(IID_TX, tx))
+        conf = conf.replace(name, cfg)
 
     os.makedirs(os.path.dirname(BUILT), exist_ok=True)
     with tempfile.TemporaryDirectory() as work:

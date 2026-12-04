@@ -44,20 +44,35 @@ SectionData."$1_data" {
         tuples "$1_tuples"
 }') dnl
 dnl
-dnl AMDB_CMD_REGISTER_MODULES payload of both TFA DSP modules as the stock
-dnl ACDB registers them: ADSP, CAPI v3, generic, libtfadsp_sb5_5_{rx,tx}.so
-dnl with the entry points capi_tfadsp_{rx,tx}. Sent with each module's
-dnl widget; the second registration is answered EALREADY.
-dnl OP15_SB_AMDB(name)
-define(`OP15_SB_AMDB',
+dnl AMDB_CMD_REGISTER_MODULES payloads of the vendor's modules, one each, as
+dnl the stock ACDB registers them: ADSP, CAPI v3, generic. Each module's
+dnl widget registers its own.
+dnl OP15_SB_AMDB_RX(name): libtfadsp_sb5_5_rx.so, entry point capi_tfadsp_rx
+define(`OP15_SB_AMDB_RX',
 `SectionData."$1" {
-        words "0x0000007c,0x0100101e,0x00000000,0x00000000,
-0x00000002,0x00000002,0x00000001,0x00030002,
+        words "0x00000044,0x0100101e,0x00000000,0x00000000,
+0x00000002,0x00000001,0x00000001,0x00030002,
 0x00000002,0x1700b911,0x000e0015,0x00000000,
 0x7462696c,0x73646166,0x62735f70,0x5f355f35,
 0x732e7872,0x7061636f,0x66745f69,0x70736461,
-0x0078725f,0x00030002,0x00000002,0x1700b912,
-0x000e0015,0x00000000,0x7462696c,0x73646166,
-0x62735f70,0x5f355f35,0x732e7874,0x7061636f,
-0x66745f69,0x70736461,0x0078745f"
+0x0078725f"
+}') dnl
+dnl OP15_SB_AMDB_TX(name): libtfadsp_sb5_5_tx.so, entry point capi_tfadsp_tx
+define(`OP15_SB_AMDB_TX',
+`SectionData."$1" {
+        words "0x00000044,0x0100101e,0x00000000,0x00000000,
+0x00000002,0x00000001,0x00000001,0x00030002,
+0x00000002,0x1700b912,0x000e0015,0x00000000,
+0x7462696c,0x73646166,0x62735f70,0x5f355f35,
+0x732e7874,0x7061636f,0x66745f69,0x70736461,
+0x0078745f"
+}') dnl
+dnl OP15_SB_AMDB_NLC(name): nlc_bgth_v1_5.so, entry point nlc
+define(`OP15_SB_AMDB_NLC',
+`SectionData."$1" {
+        words "0x00000034,0x0100101e,0x00000000,0x00000000,
+0x00000002,0x00000001,0x00000001,0x00030002,
+0x00000002,0x11000000,0x00030010,0x00000000,
+0x5f636c6e,0x68746762,0x5f31765f,0x6f732e35,
+0x00636c6e"
 }') dnl
