@@ -1,11 +1,12 @@
 #!/bin/sh
 # Copies the phone's files, and the parts of image/rootfs a Debian root can
 # use, into the root filesystem ROOT, and names USER as the account Denial
-# runs as. Needs on the phone: denial, dbus-user-session, polkitd, for
+# runs as: what Arch's phones get from make install-device and the image's
+# packages. Needs on the phone: denial, dbus-user-session, polkitd, for
 # Wi-Fi in Settings network-manager, for sound pipewire, pipewire-pulse,
 # wireplumber and alsa-ucm-conf, and for the speaker topology python3 and
 # alsa-utils.
-#   [TOPOLOGY=OUTDIR] devices/infiniti/install ROOT USER
+#   devices/infiniti/install ROOT USER
 set -eu
 root=${1:?root}
 user=${2:?user}
@@ -28,9 +29,9 @@ for f in \
     etc/skel/.config/denial/welcome; do
   install -Dm644 "$image/$f" "$root/$f"
 done
-(cd "$here/rootfs" && find . -type f) | while read -r f; do
-  install -Dm644 "$here/rootfs/$f" "$root/$f"
-done
+# rootfs/ as make install-device copies it on Arch's phones: files and the
+# links that turn the device's services on.
+cp -r "$here/rootfs/." "$root/"
 
 uid=$(chroot "$root" id -u "$user")
 install -Dm644 /dev/stdin "$root/etc/systemd/system/denial.service.d/user.conf" <<EOF
@@ -46,41 +47,15 @@ if [ ! -e "$root$home/.config/denial/settings.json" ]; then
   cp "$image/etc/skel/.config/denial/settings.json" "$root$home/.config/denial/"
   chroot "$root" chown -R "$user:" "$home/.config"
 fi
+# Arch's phones get Denial turned on by phonewave-system's preset; the
+# device's own services are on through the links in rootfs/.
 chroot "$root" systemctl enable denial.service >/dev/null
-chroot "$root" systemctl enable infiniti-adsp.service >/dev/null
-# The sensors: hexagonrpcd has no [Install] section; steinerd has.
-if [ -e "$root/usr/lib/systemd/system/hexagonrpcd.service" ]; then
-  install -d "$root/etc/systemd/system/multi-user.target.wants"
-  ln -sf /usr/lib/systemd/system/hexagonrpcd.service \
-    "$root/etc/systemd/system/multi-user.target.wants/hexagonrpcd.service"
-  chroot "$root" systemctl enable steinerd.service >/dev/null
-fi
-# The speaker protection modules: fastrpc's audio-domain listener has no
-# [Install] section either.
-if [ -e "$root/usr/lib/systemd/system/adsprpcd_audiopd.service" ]; then
-  install -d "$root/etc/systemd/system/multi-user.target.wants"
-  ln -sf /usr/lib/systemd/system/adsprpcd_audiopd.service \
-    "$root/etc/systemd/system/multi-user.target.wants/adsprpcd_audiopd.service"
-fi
 # The card's UCM profile, which Arch's phones get from alsa-ucm-phonewave.
 for f in \
     conf.d/kaanapali/OnePlus-15.conf \
     Qualcomm/kaanapali/OnePlus-15/HiFi.conf; do
   install -Dm644 "$here/../../services/audio/ucm/ucm2/$f" "$root/usr/share/alsa/ucm2/$f"
 done
-# The speaker topologies, from audio/build OUTDIR, given as TOPOLOGY=OUTDIR:
-# the one the phone completes from its own ACDB on the first start, and the
-# one without protection for when it cannot. The kernel's file is a link to
-# the one speaker-topology picks.
-if [ -n "${TOPOLOGY:-}" ]; then
-  install -Dm644 "$TOPOLOGY/OnePlus-15.conf" "$root/usr/lib/infiniti/OnePlus-15.conf"
-  install -Dm644 "$TOPOLOGY/OnePlus-15-nosb-tplg.bin" \
-    "$root/usr/lib/infiniti/OnePlus-15-nosb-tplg.bin"
-  install -d "$root/usr/lib/firmware/qcom/kaanapali"
-  ln -sfn /run/infiniti/OnePlus-15-tplg.bin \
-    "$root/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin"
-  chroot "$root" systemctl enable infiniti-speaker-topology.service >/dev/null
-fi
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
 # connections without asking for a password.
 if chroot "$root" getent group netdev >/dev/null; then
