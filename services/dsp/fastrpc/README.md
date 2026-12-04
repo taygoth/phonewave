@@ -18,6 +18,9 @@ Installing fastrpc adds the CDSP libraries, listener and udev rule.
   per-model entry in /usr/share/qcom/conf.d. /usr/lib/dsp, the second, is
   for skeletons other packages install.
 - Programs that use FastRPC run as a member of the fastrpc group.
+- Phones that run Debian build fastrpc-audio as a Debian package with
+  `build-deb OUTDIR`, on an arm64 Debian: the same files from the same
+  release.
 
 Smoke test, with the test program and skeletons of the upstream source tree
 built for the phone (repository test/: v75 skeletons run on the v79 CDSP):

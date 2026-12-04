@@ -1,0 +1,66 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+# Builds fastrpc-audio as a Debian package, for the phones that run Debian
+# (devices/infiniti): the same files as image/recipes/fastrpc's
+# package_fastrpc-audio, from the same upstream release. Run on an arm64
+# Debian with build-essential, autoconf, automake, libtool, pkgconf,
+# libyaml-dev and libbsd-dev.
+#   services/dsp/fastrpc/build-deb OUTDIR
+set -eu
+out=$(realpath "${1:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
+ver=1.0.9
+sha=127f729a9fd34cbcdcc254a93702442ebe309e826b7be68be2c1ba6efde113a1
+# The upstream version, then the number of Phonewave commits under this
+# directory, as the Arch package.
+rev=$(git -C "$here" rev-list --count HEAD -- . 2>/dev/null || echo 0)
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "build-deb: needs an arm64 Debian" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+curl -fsSL -o fastrpc.tar.gz "https://github.com/qualcomm/fastrpc/archive/refs/tags/v$ver.tar.gz"
+echo "$sha  fastrpc.tar.gz" | sha256sum -c --quiet
+tar xzf fastrpc.tar.gz
+cd "fastrpc-$ver"
+autoreconf -is
+./configure --prefix=/usr --sbindir=/usr/bin --with-config-base-dir=/usr/share/qcom
+make -j "$(nproc)"
+make install DESTDIR="$work/installed" \
+  systemdsystemunitdir=/usr/lib/systemd/system udevrulesdir=/usr/lib/udev/rules.d \
+  sysusersdir=/usr/lib/sysusers.d
+
+usr=$work/installed/usr
+pkg=$work/pkg
+install -Dm755 "$usr/bin/adsprpcd" -t "$pkg/usr/bin"
+install -d "$pkg/usr/lib"
+cp -a "$usr/lib"/libadsprpc.so.* "$usr/lib"/libadsp_default_listener.so.* "$pkg/usr/lib/"
+install -Dm644 "$usr/lib/systemd/system/adsprpcd_audiopd.service" -t "$pkg/usr/lib/systemd/system"
+install -Dm644 "$usr/share/man/man8/adsprpcd.8" -t "$pkg/usr/share/man/man8"
+gzip -9n "$pkg/usr/share/man/man8/adsprpcd.8"
+install -Dm644 "$here/fastrpc-dsp-partition.service" -t "$pkg/usr/lib/systemd/system"
+install -Dm644 "$here/audio-libraries.conf" \
+  "$pkg/usr/lib/systemd/system/adsprpcd_audiopd.service.d/audio-libraries.conf"
+install -Dm755 "$here/dsp-partition" -t "$pkg/usr/lib/fastrpc-phonewave"
+install -d "$pkg/usr/share/qcom/phonewave"
+ln -s /run/dsp "$pkg/usr/share/qcom/phonewave/dsp"
+install -Dm644 LICENSE.txt "$pkg/usr/share/doc/fastrpc-audio/copyright"
+install -Dm644 "$here/README.md" "$pkg/usr/share/doc/fastrpc-audio/README.phonewave.md"
+
+install -d "$pkg/DEBIAN"
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: fastrpc-audio
+Version: $ver-$rev
+Architecture: arm64
+Maintainer: Phonewave
+Depends: libc6, libyaml-0-2, libbsd0, util-linux, mount
+Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
+Homepage: https://github.com/qualcomm/fastrpc
+Description: Qualcomm FastRPC audio listener and read-only stock DSP libraries mount
+ adsprpcd for the ADSP audio domain (audiopd), its libraries, and the unit
+ that mounts the booted slot's stock dsp partition read-only at /run/dsp.
+EOF
+cat > "$pkg/DEBIAN/triggers" <<EOF
+activate-noawait ldconfig
+EOF
+dpkg-deb --root-owner-group --build "$pkg" "$out/fastrpc-audio_$ver-${rev}_arm64.deb"

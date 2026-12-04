@@ -12,11 +12,15 @@ unmount)
 	mountpoint -q "$dir" && umount "$dir"
 	exit 0 ;;
 esac
-slot=$(sed -n 's/^androidboot.slot_suffix = "\(_[ab]\)"$/\1/p' /proc/bootconfig 2>/dev/null)
+slot=$(sed -n 's/^androidboot.slot_suffix = "\(_[ab]\)"$/\1/p' /proc/bootconfig 2>/dev/null || :)
 [ -n "$slot" ] || slot=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p')
-part=/dev/disk/by-partlabel/dsp${slot}
-[ -e "$part" ] || part=/dev/disk/by-partlabel/dsp
-[ -e "$part" ] || { echo "no dsp partition" >&2; exit 1; }
+# A kernel booted with its own command line, and without bootconfig, names
+# no slot: take the first dsp partition there is.
+part=
+for p in ${slot:+dsp$slot} dsp dsp_a dsp_b; do
+	[ -e "/dev/disk/by-partlabel/$p" ] && { part=/dev/disk/by-partlabel/$p; break; }
+done
+[ -n "$part" ] || { echo "no dsp partition" >&2; exit 1; }
 mountpoint -q "$dir" && exit 0
 blockdev --setro "$(readlink -f "$part")"
 mkdir -p "$dir"
