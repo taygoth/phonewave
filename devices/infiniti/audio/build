@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+# Builds the speaker topologies with the macros of linux-msm's
+# audioreach-topology (m4 and alsatplg needed):
+#   OnePlus-15.conf           with SpeakerBoost; the phone fills in the
+#                             modules' configuration from its own ACDB and
+#                             calibration (rootfs/usr/lib/infiniti/speaker-topology)
+#   OnePlus-15-nosb-tplg.bin  without protection, for when it cannot
+#   devices/infiniti/audio/build AUDIOREACH_TOPOLOGY OUTDIR
+set -eu
+macros=$(realpath "${1:?audioreach-topology}")
+out=${2:?outdir}
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$out"
+m4 -I "$macros" -I "$here" "$here/OnePlus-15.m4" > "$out/OnePlus-15.conf"
+m4 -I "$macros" -I "$here" "$here/OnePlus-15-nosb.m4" > "$out/OnePlus-15-nosb.conf"
+# alsatplg reports the DAI widgets the kernel adds as missing.
+alsatplg -c "$out/OnePlus-15-nosb.conf" -o "$out/OnePlus-15-nosb-tplg.bin" 2>/dev/null
+rm "$out/OnePlus-15-nosb.conf"

@@ -1,0 +1,17 @@
+[Unit]
+Description=Pick the speaker topology, building it from the stock ACDB and calibration once
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+# Before the ADSP: the sound card comes up with it and loads the topology.
+DefaultDependencies=no
+Wants=infiniti-odm.service
+After=local-fs.target infiniti-odm.service dev-disk-by\x2dpartlabel-persist.device
+Wants=dev-disk-by\x2dpartlabel-persist.device
+Before=infiniti-adsp.service sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/lib/infiniti/speaker-topology
+
+[Install]
+WantedBy=sysinit.target
