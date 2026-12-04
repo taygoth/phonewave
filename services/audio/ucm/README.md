@@ -4,7 +4,8 @@ The ALSA UCM profiles of the phones' sound cards, laid out as
 `/usr/share/alsa/ucm2`, in one package beside Arch's `alsa-ucm-conf`:
 `alsa-ucm-phonewave` (`image/recipes/alsa-ucm-phonewave`). ALSA picks a
 profile by the card's driver and name, so every phone gets them all and uses
-its own.
+its own. A phone that runs Debian installs its own profile with its device's
+`install`, beside Debian's `alsa-ucm-conf`.
 
 | Card | Phone |
 |---|---|
@@ -14,6 +15,7 @@ its own.
 | `sm8550/astonsnd` | OnePlus 12R |
 | `sm8450/Nothing-Phone-2` | Nothing Phone (2) |
 | `kaanapali/Nubia-NX809J` | RedMagic 11 Pro |
+| `kaanapali/OnePlus-15` | OnePlus 15 |
 | `kaanapali/OnePlus-Pad4` | OnePlus Pad 4 |
 | `kaanapali/Xiaomi-17` | Xiaomi 17 |
 | `sm8750/OnePlus-Pad3` | OnePlus Pad 3 |
