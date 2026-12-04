@@ -1,15 +1,21 @@
 # SPDX-License-Identifier: BSD-3-Clause
-dnl Device sub-graph for the OnePlus 15 speakers with the NXP TFA DSP RX module
-dnl and the vendor's post-processing module after it. Based on the
-dnl audioreach-topology subgraph-device-i2s-mfc-playback.m4 (Linaro,
-dnl BSD-3-Clause); the two modules sit before the I2S sink as in the stock ACDB
-dnl sub-graph 0xB0000002, which also has a limiter and a splitter that this one
-dnl leaves out:
+dnl Device sub-graphs for the OnePlus 15 speakers with NXP's SpeakerBoost.
+dnl Based on the audioreach-topology subgraph-device-i2s-mfc-playback.m4
+dnl (Linaro, BSD-3-Clause). The first carries the playback: the RX module and
+dnl the vendor's post-processing module sit before the I2S sink as in the
+dnl stock ACDB sub-graph 0xB0000002, which also has a limiter and a splitter
+dnl that this one leaves out. The second takes the amplifiers' current and
+dnl voltage from SD0 into the TX module, as the stock sub-graph 0xB00000D5
+dnl does without its vendor monitor and splitter:
 dnl
-dnl   Mixer -> [LOG] -> [MFC] -> [TFADSP_RX 0x40CC] -> [NLC 0x44FA] -> [I2S_SINK]
+dnl   Mixer -> [LOG] -> [MFC] -> [TFADSP_RX 0x40CC] -> [NLC 0x44FA] -> [I2S_SINK SD1]
+dnl                                     ^ control link
+dnl            [I2S_SOURCE SD0] -> [TFADSP_TX 0x4032]
 dnl
-dnl Both modules keep their stock instance IDs, which their ACDB configuration
-dnl and the control link to the TX module name.
+dnl Both sub-graphs belong to the playback backend's graph, so the DSP opens
+dnl and starts the sense path with every playback on the speakers, as stock
+dnl does; nothing has to hold a capture open. The modules keep their stock
+dnl instance IDs, which their ACDB configuration and the control link name.
 include(`audioreach/audioreach.m4') dnl
 include(`util/pcm.m4') dnl
 include(`audioreach/subgraph.m4') dnl
@@ -24,6 +30,8 @@ undefine(`I2S_MODULE_IID') dnl
 undefine(`MFC_MODULE_IID') dnl
 undefine(`TFADSP_RX_MODULE_IID') dnl
 undefine(`NLC_MODULE_IID') dnl
+undefine(`I2S_TX_MODULE_IID') dnl
+undefine(`TFADSP_TX_MODULE_IID') dnl
 undefine(`SG_INDEX') dnl
 undefine(`CONTAINER_INDEX') dnl
 undefine(`MOD_INDEX') dnl
@@ -47,6 +55,8 @@ define(`MFC_MODULE_IID', eval(MOD_IID_START + 1)) dnl
 define(`I2S_MODULE_IID', eval(MOD_IID_START + 2)) dnl
 define(`TFADSP_RX_MODULE_IID', 16588) dnl 0x40CC
 define(`NLC_MODULE_IID', 17658) dnl 0x44FA
+define(`I2S_TX_MODULE_IID', eval(MOD_IID_START + 3)) dnl
+define(`TFADSP_TX_MODULE_IID', 16434) dnl 0x4032
 define(`SG_INDEX', 1) dnl
 define(`CONTAINER_INDEX', 1) dnl
 define(`MOD_INDEX', 1) dnl
@@ -183,6 +193,85 @@ SectionControlBytes."TFA DSP RX Params" {
         ]
 }
 
+dnl The sense path: its own sub-graph and container in the same graph.
+AR_SUBGRAPH(2, DEVICE_DAI_ID, eval(SG_IID_START + 2), DEVICE_PERF_MODE, APM_SUB_GRAPH_DIRECTION_TX, APM_SUB_GRAPH_SID_AUDIO_RECORD)
+AR_CONTAINER(2, eval(CONT_IID_START + 2), CONT_CAP, CONT_STACK_SIZE, APM_CONT_GRAPH_POS_GLOBAL_DEV, DEVICE_DOMAIN_ID)
+
+dnl The I2S source is no capture endpoint of its own: a buffer widget the
+dnl playback graph carries.
+SectionVendorTuples."NAME_PREFIX.i2s_tx1_tuples" {
+        tokens "audioreach_tokens"
+
+        tuples."word.u32_data" {
+                AR_TKN_U32_MODULE_INSTANCE_ID STR(I2S_TX_MODULE_IID)
+                AR_TKN_U32_MODULE_ID STR(MODULE_ID_I2S_SOURCE)
+                AR_TKN_U32_MODULE_MAX_IP_PORTS "0"
+                AR_TKN_U32_MODULE_MAX_OP_PORTS "1"
+                AR_TKN_U32_MODULE_SRC_OP_PORT_ID "1"
+                AR_TKN_U32_MODULE_DST_IN_PORT_ID "2"
+                AR_TKN_U32_MODULE_SRC_INSTANCE_ID STR(I2S_TX_MODULE_IID)
+                AR_TKN_U32_MODULE_DST_INSTANCE_ID STR(TFADSP_TX_MODULE_IID)
+                AR_TKN_U32_MODULE_HW_IF_TYPE STR(DEVICE_INTF_TYPE)
+                AR_TKN_U32_MODULE_HW_IF_IDX STR(DEVICE_INTF_INDEX)
+                AR_TKN_U32_MODULE_FMT_DATA STR(DEVICE_DATA_FORMAT)
+                AR_TKN_U32_MODULE_SD_LINE_IDX STR(SD_LINE_IDX_I2S_SD0)
+        }
+}
+
+SectionData."NAME_PREFIX.i2s_tx1_data" {
+        tuples "NAME_PREFIX.i2s_tx1_tuples"
+}
+
+SectionWidget."NAME_PREFIX.i2s_tx1" {
+        index STR(MOD_INDEX)
+        type "buffer"
+        no_pm "true"
+        subseq "10"
+        data [
+                "NAME_PREFIX.sub_graph2_data"
+                "NAME_PREFIX.container2_data"
+                "NAME_PREFIX.i2s_tx1_data"
+        ]
+}
+
+SectionVendorTuples."NAME_PREFIX.tfadsp_tx1_tuples" {
+        tokens "audioreach_tokens"
+
+        tuples."word.u32_data" {
+                AR_TKN_U32_MODULE_INSTANCE_ID STR(TFADSP_TX_MODULE_IID)
+                AR_TKN_U32_MODULE_ID "0x1700B912"
+                AR_TKN_U32_MODULE_MAX_IP_PORTS "1"
+                AR_TKN_U32_MODULE_MAX_OP_PORTS "0"
+                AR_TKN_U32_MODULE_SRC_INSTANCE_ID STR(TFADSP_TX_MODULE_IID)
+        }
+}
+
+SectionData."NAME_PREFIX.tfadsp_tx1_data" {
+        tuples "NAME_PREFIX.tfadsp_tx1_tuples"
+}
+
+OP15_SB_AMDB_TX(`NAME_PREFIX.tfadsp_tx1_amdb')
+
+dnl The TX module's configuration, from the phone's own ACDB: speaker-topology
+dnl fills it in on the phone.
+SectionData."NAME_PREFIX.tfadsp_tx1_cfg" {
+        words "@TFADSP_TX_CFG@"
+}
+
+SectionWidget."NAME_PREFIX.tfadsp_tx1" {
+        index STR(MOD_INDEX)
+        type "buffer"
+        no_pm "true"
+        subseq "10"
+        data [
+                "NAME_PREFIX.sub_graph2_data"
+                "NAME_PREFIX.container2_data"
+                "NAME_PREFIX.tfadsp_tx1_data"
+                "NAME_PREFIX.tfadsp_tx1_amdb"
+                "NAME_PREFIX.tfadsp_tx1_cfg"
+        ]
+}
+
 SectionGraph."NAME_PREFIX.1 MIXER_PREFIX Graph" {
         index STR(MOD_INDEX)
         lines [
@@ -192,5 +281,6 @@ SectionGraph."NAME_PREFIX.1 MIXER_PREFIX Graph" {
                 "NAME_PREFIX.nlc1, , NAME_PREFIX.tfadsp_rx1"
                 "NAME_PREFIX.i2s_rx1, , NAME_PREFIX.nlc1"
                 "DEVICE_NAME MI2S Playback, , NAME_PREFIX.i2s_rx1"
+                "NAME_PREFIX.tfadsp_tx1, , NAME_PREFIX.i2s_tx1"
         ]
 }

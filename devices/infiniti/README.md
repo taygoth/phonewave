@@ -68,6 +68,12 @@ resistance in `persist`'s `media/tfa_cali.bin`, both only read, and builds
 when it could not be built. Without protection keep the volume low. Delete
 the built file to have it made again.
 
+The DSP opens the sense path with every playback on the speakers: both
+sub-graphs belong to the playback backend's graph. The card has one PCM,
+playback. Its UCM profile, `services/audio/ucm/ucm2/.../OnePlus-15/`, puts
+the amplifiers at stock's speaker level and the ADSP's stream gain at unity;
+PipeWire sets the volume in software, as on the other phones.
+
 NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
 stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`
 read-only at `/run/infiniti/odm`, and adsprpcd, from `services/dsp/fastrpc`,
