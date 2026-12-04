@@ -3,7 +3,7 @@
 # use, into the root filesystem ROOT, and names USER as the account Denial
 # runs as. Needs on the phone: denial, dbus-user-session, polkitd and,
 # for Wi-Fi in Settings, network-manager.
-#   devices/infiniti/install ROOT USER
+#   [TOPOLOGY=OUTDIR] devices/infiniti/install ROOT USER
 set -eu
 root=${1:?root}
 user=${2:?user}
@@ -57,6 +57,19 @@ if [ -e "$root/usr/lib/systemd/system/adsprpcd_audiopd.service" ]; then
   install -d "$root/etc/systemd/system/multi-user.target.wants"
   ln -sf /usr/lib/systemd/system/adsprpcd_audiopd.service \
     "$root/etc/systemd/system/multi-user.target.wants/adsprpcd_audiopd.service"
+fi
+# The speaker topologies, from audio/build OUTDIR, given as TOPOLOGY=OUTDIR:
+# the one the phone completes from its own ACDB on the first start, and the
+# one without protection for when it cannot. The kernel's file is a link to
+# the one speaker-topology picks.
+if [ -n "${TOPOLOGY:-}" ]; then
+  install -Dm644 "$TOPOLOGY/OnePlus-15.conf" "$root/usr/lib/infiniti/OnePlus-15.conf"
+  install -Dm644 "$TOPOLOGY/OnePlus-15-nosb-tplg.bin" \
+    "$root/usr/lib/infiniti/OnePlus-15-nosb-tplg.bin"
+  install -d "$root/usr/lib/firmware/qcom/kaanapali"
+  ln -sfn /run/infiniti/OnePlus-15-tplg.bin \
+    "$root/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin"
+  chroot "$root" systemctl enable infiniti-speaker-topology.service >/dev/null
 fi
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
 # connections without asking for a password.

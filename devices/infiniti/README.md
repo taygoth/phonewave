@@ -16,6 +16,7 @@ Debian root can use, into a root filesystem.
 | `rootfs/usr/lib/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
 | `rootfs/usr/lib/systemd/system/infiniti-odm.service`, `rootfs/usr/lib/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
 | `rootfs/usr/lib/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
+| `rootfs/usr/lib/systemd/system/infiniti-speaker-topology.service`, `rootfs/usr/lib/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
 | `rootfs/usr/lib/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
 | `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
 
@@ -44,19 +45,28 @@ The core has no `ambient_light`: steinerd reads the illuminance from
 
 The speakers are two TFA9865 amplifiers on the primary MI2S, the top one on
 the left slot and the bottom one on the right, as on stock. Their data line is
-SD1. Stock protects them with NXP's algorithm on the ADSP; there is none here,
-so keep the volume low. The ADSP's AudioReach topology is
-`audio/OnePlus-15.m4`, built with the macros of linux-msm's
-audioreach-topology:
+SD1; their current and voltage come back on SD0. As on stock, NXP's
+SpeakerBoost modules on the ADSP protect them: the TX module takes the sense
+data, the RX module in front of the amplifiers gets it over a control link
+and limits what the speakers are sent. The ADSP's AudioReach topology is
+`audio/OnePlus-15.m4`; `audio/OnePlus-15-nosb.m4` is the same without
+protection. `audio/build` turns them, with the macros of linux-msm's
+audioreach-topology, into a configuration and a topology:
 
 ```
-L=~/.cache/phonewave/src/audioreach-topology
-O=~/.cache/phonewave/infiniti/audio
-m4 -I $L audio/OnePlus-15.m4 > $O/OnePlus-15.conf
-alsatplg -c $O/OnePlus-15.conf -o $O/OnePlus-15-tplg.bin
+audio/build ~/.cache/phonewave/src/audioreach-topology ~/.cache/phonewave/infiniti/audio
+TOPOLOGY=~/.cache/phonewave/infiniti/audio devices/infiniti/install ROOT USER
 ```
 
-It goes to `/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin`.
+The modules' configuration is the vendor's: it is not in this repository.
+On the first start `infiniti-speaker-topology.service` completes the
+configuration from the stock ACDB in `odm` and the two speakers' factory
+resistance in `persist`'s `media/tfa_cali.bin`, both only read, and builds
+`/var/lib/infiniti/OnePlus-15-tplg.bin`; later starts use it. The kernel's
+`qcom/kaanapali/OnePlus-15-tplg.bin` links to it through
+`/run/infiniti/OnePlus-15-tplg.bin`, or to the topology without protection
+when it could not be built. Without protection keep the volume low. Delete
+the built file to have it made again.
 
 NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
 stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`
