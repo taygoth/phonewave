@@ -1,0 +1,14 @@
+[Unit]
+Description=The stock odm partition, read-only, for the ADSP's audio modules
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+DefaultDependencies=no
+# super is found by its label, which udev makes after the root is mounted.
+Requires=dev-disk-by\x2dpartlabel-super.device
+After=local-fs.target dev-disk-by\x2dpartlabel-super.device
+Before=adsprpcd_audiopd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/lib/infiniti/stock-odm /run/infiniti/odm
+ExecStop=/usr/bin/python3 /usr/lib/infiniti/stock-odm --unmount /run/infiniti/odm

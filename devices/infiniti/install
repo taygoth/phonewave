@@ -51,6 +51,13 @@ if [ -e "$root/usr/lib/systemd/system/hexagonrpcd.service" ]; then
     "$root/etc/systemd/system/multi-user.target.wants/hexagonrpcd.service"
   chroot "$root" systemctl enable steinerd.service >/dev/null
 fi
+# The speaker protection modules: fastrpc's audio-domain listener has no
+# [Install] section either.
+if [ -e "$root/usr/lib/systemd/system/adsprpcd_audiopd.service" ]; then
+  install -d "$root/etc/systemd/system/multi-user.target.wants"
+  ln -sf /usr/lib/systemd/system/adsprpcd_audiopd.service \
+    "$root/etc/systemd/system/multi-user.target.wants/adsprpcd_audiopd.service"
+fi
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
 # connections without asking for a password.
 if chroot "$root" getent group netdev >/dev/null; then

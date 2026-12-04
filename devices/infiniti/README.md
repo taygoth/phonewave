@@ -14,6 +14,9 @@ Debian root can use, into a root filesystem.
 | `rootfs/usr/lib/systemd/system/infiniti-bdaddr.service`, `rootfs/usr/lib/udev/rules.d/80-infiniti-bdaddr.rules` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
 | `rootfs/usr/lib/systemd/system/infiniti-adsp.service` | starts the ADSP once the root filesystem holds its firmware: the built-in remoteproc driver asks for it before that |
 | `rootfs/usr/lib/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
+| `rootfs/usr/lib/systemd/system/infiniti-odm.service`, `rootfs/usr/lib/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
+| `rootfs/usr/lib/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
+| `rootfs/usr/lib/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
 | `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
 
 Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
@@ -54,3 +57,10 @@ alsatplg -c $O/OnePlus-15.conf -o $O/OnePlus-15-tplg.bin
 ```
 
 It goes to `/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin`.
+
+NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
+stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`
+read-only at `/run/infiniti/odm`, and adsprpcd, from `services/dsp/fastrpc`,
+serves them to the ADSP's audio domain. Debian has no fastrpc package: build
+one on an arm64 Debian with `services/dsp/fastrpc/build-deb` and install it
+before running `install`, which turns `adsprpcd_audiopd.service` on.
