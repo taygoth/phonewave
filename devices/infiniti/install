@@ -1,8 +1,10 @@
 #!/bin/sh
 # Copies the phone's files, and the parts of image/rootfs a Debian root can
 # use, into the root filesystem ROOT, and names USER as the account Denial
-# runs as. Needs on the phone: denial, dbus-user-session, polkitd and,
-# for Wi-Fi in Settings, network-manager.
+# runs as. Needs on the phone: denial, dbus-user-session, polkitd, for
+# Wi-Fi in Settings network-manager, for sound pipewire, pipewire-pulse,
+# wireplumber and alsa-ucm-conf, and for the speaker topology python3 and
+# alsa-utils.
 #   [TOPOLOGY=OUTDIR] devices/infiniti/install ROOT USER
 set -eu
 root=${1:?root}
@@ -11,7 +13,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 image=$here/../../image/rootfs
 
 # What every phone shares that is not Arch's: the unit, the session's device
-# permissions, logind's and sleep's settings, the user's Denial defaults.
+# permissions, logind's and sleep's settings, WirePlumber's software volume
+# for the phone's card, the user's Denial defaults.
 for f in \
     usr/lib/systemd/system/denial.service \
     usr/lib/udev/rules.d/70-phone-session.rules \
@@ -20,6 +23,7 @@ for f in \
     usr/lib/tmpfiles.d/phonewave-msm.conf \
     usr/lib/NetworkManager/conf.d/70-phone-dns.conf \
     usr/lib/NetworkManager/conf.d/70-phone-usb.conf \
+    usr/share/wireplumber/wireplumber.conf.d/51-phone-audio.conf \
     etc/skel/.config/denial/settings.json \
     etc/skel/.config/denial/welcome; do
   install -Dm644 "$image/$f" "$root/$f"
@@ -58,6 +62,12 @@ if [ -e "$root/usr/lib/systemd/system/adsprpcd_audiopd.service" ]; then
   ln -sf /usr/lib/systemd/system/adsprpcd_audiopd.service \
     "$root/etc/systemd/system/multi-user.target.wants/adsprpcd_audiopd.service"
 fi
+# The card's UCM profile, which Arch's phones get from alsa-ucm-phonewave.
+for f in \
+    conf.d/kaanapali/OnePlus-15.conf \
+    Qualcomm/kaanapali/OnePlus-15/HiFi.conf; do
+  install -Dm644 "$here/../../services/audio/ucm/ucm2/$f" "$root/usr/share/alsa/ucm2/$f"
+done
 # The speaker topologies, from audio/build OUTDIR, given as TOPOLOGY=OUTDIR:
 # the one the phone completes from its own ACDB on the first start, and the
 # one without protection for when it cannot. The kernel's file is a link to
