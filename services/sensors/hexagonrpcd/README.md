@@ -20,7 +20,8 @@ needs it running from boot on every phone whose sensors live on the ADSP.
 ## On the phones
 
 `image/recipes/hexagonrpcd` builds upstream `da7a374` with the patches and
-`sscregistrygen` from its `tools/`. A phone whose sensors live on the ADSP
+`sscregistrygen` from its `tools/`; phones that run Debian build the same
+files as a Debian package with `build-deb OUTDIR`, on an arm64 Debian. A phone whose sensors live on the ADSP
 turns on `hexagonrpcd.service` from its boot image's tail. Before each start,
 `hexagonrpcd-stock-sensors.service` runs `stock-sensors`, which copies what
 the ADSP reads from the phone's own partitions, read-only, into
