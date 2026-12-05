@@ -10,5 +10,5 @@ Before=adsprpcd_audiopd.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/python3 /usr/lib/infiniti/stock-odm /run/infiniti/odm
-ExecStop=/usr/bin/python3 /usr/lib/infiniti/stock-odm --unmount /run/infiniti/odm
+ExecStart=/usr/bin/python3 /usr/lib/modules/%v/infiniti/stock-odm /run/infiniti/odm
+ExecStop=/usr/bin/python3 /usr/lib/modules/%v/infiniti/stock-odm --unmount /run/infiniti/odm

@@ -5,9 +5,10 @@
     speaker-topology
 
 The AudioReach topology with NXP's SpeakerBoost modules and the vendor's
-post-processing module, /usr/lib/infiniti/OnePlus-15.conf
-(audio/OnePlus-15.m4 run through m4), leaves the modules' configuration as
-the placeholders @TFADSP_RX_CFG@, @NLC_CFG@ and @TFADSP_TX_CFG@. On the first
+post-processing module, OnePlus-15.conf (audio/OnePlus-15.m4 run through
+m4) in the boot image's tail, /usr/lib/modules/RELEASE/infiniti, leaves the
+modules' configuration as the placeholders @TFADSP_RX_CFG@, @NLC_CFG@ and
+@TFADSP_TX_CFG@. On the first
 start this fills them from the stock ACDB in odm, as the stock audio HAL
 sends them when it opens the speaker: the speaker scene's (key 0xEF000000;
 0 for media, 3 for calls) of the speaker sub-graph for the RX and
@@ -19,7 +20,7 @@ ACDB's 7.4 ohm in the RX module's SET_RE25C. alsatplg builds the result into
 The kernel asks for qcom/kaanapali/OnePlus-15-tplg.bin, a link to
 /run/infiniti/OnePlus-15-tplg.bin. That points at the built topology or, when
 it could not be built, at the one without protection,
-/usr/lib/infiniti/OnePlus-15-nosb-tplg.bin; the next start tries again.
+OnePlus-15-nosb-tplg.bin beside the template; the next start tries again.
 
 The ACDB layout is that of AudioReach's graph services (acdb_parser.h,
 acdb_data_proc.c): chunks; per sub-graph, calibration key tables and
@@ -31,8 +32,9 @@ import subprocess
 import sys
 import tempfile
 
-TEMPLATE = "/usr/lib/infiniti/OnePlus-15.conf"
-FALLBACK = "/usr/lib/infiniti/OnePlus-15-nosb-tplg.bin"
+TAIL = f"/usr/lib/modules/{os.uname().release}/infiniti"
+TEMPLATE = f"{TAIL}/OnePlus-15.conf"
+FALLBACK = f"{TAIL}/OnePlus-15-nosb-tplg.bin"
 BUILT = "/var/lib/infiniti/OnePlus-15-tplg.bin"
 LINK = "/run/infiniti/OnePlus-15-tplg.bin"
 ACDB = "/run/infiniti/odm/etc/acdbdata/acdb_cal.acdb"

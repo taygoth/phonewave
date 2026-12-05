@@ -1,4 +1,0 @@
-# The DWC3 core and the QMP USB3/DP PHY forbid runtime PM by default; let
-# them suspend while no cable is attached.
-ACTION=="add", SUBSYSTEM=="platform", KERNEL=="a600000.usb", ATTR{power/control}="auto"
-ACTION=="add", SUBSYSTEM=="platform", KERNEL=="88e8000.phy", ATTR{power/control}="auto"

@@ -1,16 +1,19 @@
 #!/bin/sh
-# Copies the phone's files, and the parts of image/rootfs a Debian root can
-# use, into the root filesystem ROOT, and names USER as the account Denial
-# runs as: what Arch's phones get from make install-device and the image's
-# packages. Needs on the phone: denial, dbus-user-session, polkitd, for
+# Puts the phone's boot image tail (boot/tail), Debian's own additions
+# (debian/) and the parts of image/rootfs a Debian root can use into the
+# root filesystem ROOT, and names USER as the account Denial runs as: what
+# Arch's phones get from the boot image and the image's packages. RELEASE is
+# the release of the kernel the phone boots (uname -r); run it again for
+# another. Needs on the phone: denial, dbus-user-session, polkitd, for
 # Wi-Fi in Settings network-manager, for sound pipewire, pipewire-pulse,
 # wireplumber and alsa-ucm-conf, and for the speaker topology python3 and
 # alsa-utils; and hexagonrpcd, steinerd and fastrpc-audio, from build-deb
 # under services/sensors and services/dsp/fastrpc.
-#   devices/infiniti/install ROOT USER
+#   devices/infiniti/install ROOT USER RELEASE
 set -eu
 root=${1:?root}
 user=${2:?user}
+release=${3:?release}
 here=$(cd "$(dirname "$0")" && pwd)
 image=$here/../../image/rootfs
 
@@ -30,9 +33,17 @@ for f in \
     etc/skel/.config/denial/welcome; do
   install -Dm644 "$image/$f" "$root/$f"
 done
-# rootfs/ as make install-device copies it on Arch's phones: files and the
-# links that turn the device's services on.
-cp -r "$here/rootfs/." "$root/"
+# The tail where the image's early userspace mounts it, without its units
+# and firmware: this kernel boots without that userspace, so its units go
+# where packages put theirs, links and all, and its firmware where the kernel
+# looks first.
+tail=$root/usr/lib/modules/$release
+mkdir -p "$tail"
+cp -r "$here/boot/tail/." "$tail/"
+cp -r "$tail/systemd/system/." "$root/usr/lib/systemd/system/"
+cp -r "$tail/firmware/." "$root/usr/lib/firmware/"
+rm -r "$tail/systemd" "$tail/firmware"
+cp -r "$here/debian/." "$root/"
 
 uid=$(chroot "$root" id -u "$user")
 install -Dm644 /dev/stdin "$root/etc/systemd/system/denial.service.d/user.conf" <<EOF
@@ -49,7 +60,7 @@ if [ ! -e "$root$home/.config/denial/settings.json" ]; then
   chroot "$root" chown -R "$user:" "$home/.config"
 fi
 # Arch's phones get Denial turned on by phonewave-system's preset; the
-# device's own services are on through the links in rootfs/.
+# device's own services are on through the tail's links.
 chroot "$root" systemctl enable denial.service >/dev/null
 # The card's UCM profile, which Arch's phones get from alsa-ucm-phonewave.
 for f in \
