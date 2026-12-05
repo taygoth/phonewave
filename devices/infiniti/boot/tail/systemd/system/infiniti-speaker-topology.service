@@ -11,7 +11,7 @@ Before=infiniti-adsp.service sysinit.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/python3 /usr/lib/infiniti/speaker-topology
+ExecStart=/usr/bin/python3 /usr/lib/modules/%v/infiniti/speaker-topology
 
 [Install]
 WantedBy=sysinit.target

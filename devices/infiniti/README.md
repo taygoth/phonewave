@@ -3,11 +3,17 @@
 The phone runs Debian trixie on a mainline-based kernel, booted from RAM
 (`fastboot boot`) with its root on UFS. Denial comes from the Debian
 packages at packages.denialwm.org; this directory holds what the phone adds
-on top of them. `rootfs/` holds the phone's files and the links that turn
-its services on, as on every device: `make install-device DEVICE=infiniti`
-puts it in an Arch root, whose image packages bring the rest. `install` puts
-it in a Debian root, with what Arch's packages would bring that Debian has
-not: the parts of `image/rootfs` a Debian root can use, the card's UCM
+on top of them.
+
+`boot/tail/` is the boot image's tail, as on the other phones: the units and
+drop-ins the hardware needs, with the `<target>.wants/` links that turn them
+on, the firmware link and the phone's own files under `infiniti/`, which the
+units read from `/usr/lib/modules/RELEASE/infiniti`. There is no
+`build-boot.sh` yet: the kernel is not in linux-perpetua. Until then
+`install ROOT USER RELEASE` puts the tail into a Debian root, at
+`/usr/lib/modules/RELEASE` with its units in `/usr/lib/systemd/system` and its
+firmware in `/usr/lib/firmware`, together with `debian/` (Debian's own
+additions), the parts of `image/rootfs` a Debian root can use, the card's UCM
 profile and the account Denial runs as.
 
 The image's own services come to Debian as packages built on an arm64
@@ -18,19 +24,20 @@ brings their dependencies, before running `install`.
 
 | File | What it does |
 |---|---|
-| `rootfs/usr/lib/systemd/system/denial.service.d/50-infiniti.conf` | the display and GPU nodes, the output config, the terminal |
-| `rootfs/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
-| `rootfs/usr/share/infiniti/outputs.conf` | the panel |
-| `rootfs/usr/lib/systemd/system/infiniti-bdaddr.service`, `rootfs/usr/lib/udev/rules.d/80-infiniti-bdaddr.rules` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
-| `rootfs/usr/lib/systemd/system/infiniti-adsp.service` | starts the ADSP once the root filesystem holds its firmware: the built-in remoteproc driver asks for it before that |
-| `rootfs/usr/lib/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
-| `rootfs/usr/lib/systemd/system/infiniti-odm.service`, `rootfs/usr/lib/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
-| `rootfs/usr/lib/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
-| `rootfs/usr/lib/systemd/system/infiniti-speaker-topology.service`, `rootfs/usr/lib/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
-| `rootfs/usr/lib/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
-| `rootfs/usr/lib/systemd/system/*.target.wants/` | turn on the ADSP, the speaker topology, hexagonrpcd, steinerd and the audio domain's adsprpcd |
-| `rootfs/usr/lib/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
-| `rootfs/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet |
+| `boot/tail/systemd/system/denial.service.d/50-infiniti.conf`, `boot/tail/infiniti/outputs.conf` | the display and GPU nodes and the panel |
+| `boot/tail/systemd/system/usb-runtime-pm.service` | the DWC3 core and the QMP USB3/DP PHY forbid runtime PM by default: let them suspend while no cable is attached |
+| `boot/tail/systemd/system/infiniti-bdaddr.service` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
+| `boot/tail/systemd/system/infiniti-adsp.service` | starts the ADSP once the root filesystem holds its firmware: the built-in remoteproc driver asks for it before that |
+| `boot/tail/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
+| `boot/tail/systemd/system/infiniti-odm.service`, `boot/tail/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
+| `boot/tail/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
+| `boot/tail/systemd/system/infiniti-speaker-topology.service`, `boot/tail/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
+| `boot/tail/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
+| `boot/tail/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
+| `boot/tail/systemd/system/*.target.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, the audio domain's adsprpcd and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
+| `debian/usr/lib/systemd/system/denial.service.d/55-foot.conf` | Debian's terminal |
+| `debian/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
+| `debian/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet. A tail cannot carry a polkit rule; the image will need its own answer |
 
 Denial's Vulkan renderer needs Mesa with commit 78f9b71dd7c1 (Turnip, lazily
 allocated memory with VK_EXT_device_memory_report): 26.3 or later.
@@ -63,11 +70,11 @@ data, the RX module in front of the amplifiers gets it over a control link
 and limits what the speakers are sent. The ADSP's AudioReach topology is
 `audio/OnePlus-15.m4`; `audio/OnePlus-15-nosb.m4` is the same without
 protection. `audio/build` turns them, with the macros of linux-msm's
-audioreach-topology, into a configuration and a topology in the root's
-`/usr/lib/infiniti`:
+audioreach-topology, into a configuration and a topology in the tail's
+`infiniti/`; on Debian, after `install`:
 
 ```
-devices/infiniti/audio/build ~/.cache/phonewave/src/audioreach-topology ROOT/usr/lib/infiniti
+devices/infiniti/audio/build ~/.cache/phonewave/src/audioreach-topology ROOT/usr/lib/modules/RELEASE/infiniti
 ```
 
 The modules' configuration is the vendor's: it is not in this repository.
