@@ -88,10 +88,18 @@ when it could not be built. Without protection keep the volume low. Delete
 the built file to have it made again.
 
 The DSP opens the sense path with every playback on the speakers: both
-sub-graphs belong to the playback backend's graph. The card has one PCM,
-playback. Its UCM profile, `services/audio/ucm/ucm2/.../OnePlus-15/`, puts
+sub-graphs belong to the playback backend's graph. The card's PCM 0 plays to
+the speakers. Its UCM profile, `services/audio/ucm/ucm2/.../OnePlus-15/`, puts
 the amplifiers at stock's speaker level and the ADSP's stream gain at unity;
 PipeWire sets the volume in software, as on the other phones.
+
+The microphones are analog, on a WCD9395 codec that sends them to the LPASS
+TX macro over SoundWire; PCM 2 records them through TX_CODEC_DMA_TX_3. The
+profile records one at a time: AMIC1 (Mic1, the default) through ADC1 or
+AMIC5 (Mic2) through ADC3, in the ADC's HiFi mode as on stock. Stock's
+recordings go through the ADSP's noise suppression and compression, which
+this topology does not have yet, so the profile sets the ADC 8 dB over
+stock's gain and the recording keeps a faint hiss.
 
 NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
 stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`

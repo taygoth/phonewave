@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
-# AudioReach topology for the OnePlus 15: the two TFA9865 speaker amplifiers
+# AudioReach topology for the OnePlus 15: the microphones on the WCD9395, and
+# the two TFA9865 speaker amplifiers
 # on the primary MI2S, data line SD1, 32-bit slots. Built with the
 # audioreach-topology macros; see ../README.md.
 include(`audioreach/audioreach.m4')
@@ -21,6 +22,18 @@ STREAM_SG_PCM_ADD(audioreach/subgraph-stream-vol-playback.m4, FRONTEND_DAI_MULTI
 	`S16_LE', 48000, 48000, 2, 2,
 	0x00004001, 0x00004001, 0x00006001, `110000')
 #
+# Stream SubGraph for MultiMedia Capture
+#
+#  _______________________________________________
+# |               Sub Graph 3                     |
+# | [LOG] -> [PCM CONV] -> [PCM ENC] -> [RD_SH]   |- Kcontrol
+# |_______________________________________________|
+#
+dnl Capture MultiMedia3: the microphones
+STREAM_SG_PCM_ADD(audioreach/subgraph-stream-capture.m4, FRONTEND_DAI_MULTIMEDIA3,
+	`S16_LE', 48000, 48000, 1, 2,
+	0x00004003, 0x00004003, 0x00006020, `110000')
+#
 # Device SubGraph for the Primary MI2S backend
 #
 #         _________________________
@@ -37,3 +50,21 @@ DEVICE_SG_ADD(audioreach/subgraph-device-i2s-mfc-playback.m4, `Primary', PRIMARY
 STREAM_DEVICE_PLAYBACK_MIXER(PRIMARY_MI2S_RX, ``PRIMARY_MI2S_RX'', ``MultiMedia1'')
 
 STREAM_DEVICE_PLAYBACK_ROUTE(PRIMARY_MI2S_RX, ``PRIMARY_MI2S_RX Audio Mixer'', ``MultiMedia1, stream0.logger1'')
+
+#
+# Device SubGraph for the microphones: the WCD9395 on the TX macro
+#
+#             ___________________________
+#             |   Sub Graph              |
+# [KControl]->| [CODEC DMA] <- [LOG]     |
+#             |__________________________|
+#
+dnl TX_CODEC_DMA_TX_3 Capture: the WCD9395's analog microphones
+DEVICE_SG_ADD(audioreach/subgraph-device-codec-dma-capture.m4, `TX_CODEC_DMA_TX_3', TX_CODEC_DMA_TX_3,
+	`S16_LE', 48000, 48000, 1, 2,
+	LPAIF_INTF_TYPE_RXTX, CODEC_INTF_IDX_TX3, 0, DATA_FORMAT_FIXED_POINT,
+	0x00004009, 0x00004009, 0x00006090)
+
+STREAM_DEVICE_CAPTURE_MIXER(FRONTEND_DAI_MULTIMEDIA3, ``TX_CODEC_DMA_TX_3'')
+
+STREAM_DEVICE_CAPTURE_ROUTE(FRONTEND_DAI_MULTIMEDIA3, ``MultiMedia3 Mixer'', ``TX_CODEC_DMA_TX_3, device120.logger1'')
