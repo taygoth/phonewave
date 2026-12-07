@@ -1,0 +1,31 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Hand the modem the phone's feature map before it starts.
+#
+#     modem-feature-map
+#
+# The OnePlus 15's modem reads an XML <Feature> record from SMEM at start:
+# region, SIM configuration, IMEI SV, the start of the SoC's serial. Without
+# it the modem comes up with no IMEI. Stock Android keeps the record in the
+# oplusreserve1 partition, 0x493000 bytes in, and writes it before starting
+# the modem; the kernel's oplus-project driver gives the SMEM item as
+# project-info's feature_map. The partition is only read; the item is RAM and
+# is gone at the next boot.
+set -eu
+map=/sys/devices/platform/project-info/feature_map
+part=/dev/disk/by-partlabel/oplusreserve1
+offset=$((0x493000))
+size=4096
+
+[ -e "$map" ] || { echo "modem-feature-map: no $map" >&2; exit 1; }
+[ -e "$part" ] || { echo "modem-feature-map: no oplusreserve1" >&2; exit 1; }
+record=$(mktemp)
+trap 'rm -f "$record"' EXIT
+# The record up to the first NUL.
+dd if="$part" bs=$size skip=$((offset / size)) count=1 status=none | tr -d '\000' > "$record"
+if ! grep -q '<Feature>' "$record" || ! grep -q '</Feature>' "$record"; then
+	echo "modem-feature-map: oplusreserve1 holds no feature map at $offset" >&2
+	exit 1
+fi
+cat "$record" > "$map"
+echo "modem-feature-map: $(wc -c < "$record") bytes"

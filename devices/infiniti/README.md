@@ -18,8 +18,10 @@ profile and the account Denial runs as.
 
 The image's own services come to Debian as packages built on an arm64
 Debian from the same sources as Arch's: `services/sensors/hexagonrpcd`,
-`services/sensors/steinerd` and `services/dsp/fastrpc` each have a
-`build-deb OUTDIR`. Install the three with `apt install ./NAME.deb`, which
+`services/sensors/steinerd`, `services/dsp/fastrpc`,
+`services/modem/linux-msm` (qrtr, rmtfs, tqftpserv, in place of Debian's
+libqrtr1, qrtr-tools, rmtfs and tqftpserv) and `services/modem/dmail` each
+have a `build-deb OUTDIR`. Install them with `apt install ./NAME.deb`, which
 brings their dependencies, before running `install`.
 
 | File | What it does |
@@ -27,14 +29,19 @@ brings their dependencies, before running `install`.
 | `boot/tail/systemd/system/denial.service.d/50-infiniti.conf`, `boot/tail/infiniti/outputs.conf` | the display and GPU nodes and the panel |
 | `boot/tail/systemd/system/usb-runtime-pm.service` | the DWC3 core and the QMP USB3/DP PHY forbid runtime PM by default: let them suspend while no cable is attached |
 | `boot/tail/systemd/system/infiniti-bdaddr.service` | the WCN7860 Bluetooth controller has no address of its own and comes up unconfigured: set the phone's address from `/etc/infiniti/bdaddr` (one line, `XX:XX:XX:XX:XX:XX`, read from Android once: `adb shell settings get secure bluetooth_address`); without the file Bluetooth stays off |
-| `boot/tail/systemd/system/infiniti-adsp.service` | starts the ADSP once the root filesystem holds its firmware: the built-in remoteproc driver asks for it before that |
+| `boot/tail/stock-firmware.conf`, `boot/tail/stock-firmware.sha256` | the ADSP, CDSP, modem and IPA firmware, signed for OnePlus, from the booted slot's `modem` partition, read-only (`image/stock-firmware`) |
+| `debian/usr/lib/systemd/system/infiniti-stock-firmware.service`, `debian/usr/libexec/infiniti/stock-firmware` | what the image's early userspace does on Arch's phones: points the kernel at the tail's `firmware/` and binds that partition's `image/` in |
+| `boot/tail/systemd/system/infiniti-adsp.service` | starts the ADSP once its firmware is bound in: the built-in remoteproc driver asks for it before that |
 | `boot/tail/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
 | `boot/tail/systemd/system/infiniti-odm.service`, `boot/tail/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
 | `boot/tail/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
 | `boot/tail/systemd/system/infiniti-speaker-topology.service`, `boot/tail/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
 | `boot/tail/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
 | `boot/tail/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
-| `boot/tail/systemd/system/*.target.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, the audio domain's adsprpcd and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
+| `boot/tail/dmail/device.toml` | dmail's device file: Kaanapali's IPA data endpoints, and the phone as its stock Android names it, for VoLTE |
+| `boot/tail/systemd/system/infiniti-modem-feature-map.service`, `boot/tail/infiniti/modem-feature-map` | hands the modem the phone's feature map, from `oplusreserve1`, before dmail starts it: without it the modem has no IMEI |
+| `boot/tail/systemd/system/infiniti-ipa.service` | brings IPA, a module, up before dmail starts the modem, binding it again where it probed before its firmware was there |
+| `boot/tail/systemd/system/*.target.wants/`, `dmail.service.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, the audio domain's adsprpcd, dmail with the feature map and IPA and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
 | `debian/usr/lib/systemd/system/denial.service.d/55-foot.conf` | Debian's terminal |
 | `debian/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
 | `debian/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet. A tail cannot carry a polkit rule; the image will need its own answer |
@@ -47,9 +54,30 @@ PMK8850 SDAM2 at 0x7c, as on nx809j. Wi-Fi in Settings goes through
 NetworkManager, which `install` turns on with Phonewave's DNS and USB
 settings; systemd-networkd keeps usb0.
 
-The ADSP needs the OnePlus-signed `qcom/kaanapali/OnePlus/Infiniti/adsp.mbn`
-and `adsp_dtb.mbn`, squashed from `adsp.mdt` and `adsp_dtb.mdt` in the phone's
-`modem` partition, with the `adsp*.jsn` files next to them.
+The ADSP, CDSP, modem and IPA firmware is the phone's own, signed for
+OnePlus, from its `modem` partition (`boot/tail/stock-firmware.conf`): nothing
+is copied.
+
+## Modem
+
+dmail (`services/modem/dmail`) owns it, as on every phone: its `modem-setup`
+starts rmtfs on the phone's own EFS partitions, read-only, and tqftpserv
+(`services/modem/linux-msm`), which serves the modem persist's `rfs/msm/mpss`.
+The data endpoints are Kaanapali's IPA (AP to modem 2, modem to AP 24). The
+`[ims]` section of the device file names the phone as CPH2747_16.0.3.503(EX01)
+does (Android 16, SDK 36, build BP2A.250605.015).
+
+The modem reads a feature map from SMEM at start: the XML `<Feature>` record
+`oplusreserve1` keeps 0x493000 bytes in (region, SIM configuration, IMEI SV,
+the start of the SoC's serial). The kernel's `oneplus,project-info` device
+allocates the item as stock Android's kernel does and gives it as
+`feature_map`; `modem-feature-map` writes the record there before dmail starts
+the modem. Without it the modem starts with no IMEI. The partition is only
+read.
+
+IPA is a module: built in, it probes before the modem partition's firmware is
+bound in. `infiniti-ipa` brings it up before the modem, which it has to
+precede.
 
 Bluetooth needs bluez and the WCN7860 firmware `qca/brhbtfw20.mbn` and
 `qca/brhbtnv20.bin` from the phone's `bluetooth` partition.

@@ -1,0 +1,18 @@
+[Unit]
+Description=Bring up IPA, the modem's data path, before the modem
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+# IPA loads its GSI firmware from the modem partition when it probes. udev
+# may load the module before that firmware is bound in; bind the device
+# again then. IPA has to be up before the modem starts: on the Xiaomi 17,
+# IPA coming up after a modem start reset the phone.
+After=systemd-udev-trigger.service infiniti-stock-firmware.service
+Wants=infiniti-stock-firmware.service
+Before=dmail.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'd=/sys/bus/platform/drivers/ipa; dev=3f40000.ipa; modprobe ipa; [ -e $d/$dev ] || echo $dev > $d/bind; [ -e $d/$dev ]'
+
+[Install]
+WantedBy=dmail.service

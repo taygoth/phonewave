@@ -1,0 +1,16 @@
+[Unit]
+Description=Hand the modem the phone's feature map
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+# oplusreserve1 is found by its label, which udev makes after the root is
+# mounted.
+Requires=dev-disk-by\x2dpartlabel-oplusreserve1.device
+After=dev-disk-by\x2dpartlabel-oplusreserve1.device
+Before=dmail.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/lib/modules/%v/infiniti/modem-feature-map
+
+[Install]
+WantedBy=dmail.service
