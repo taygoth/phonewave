@@ -1,0 +1,62 @@
+#!/bin/sh
+# Builds denial-apps' Calls and Messages as Debian packages, for the phones
+# that run Debian (devices/infiniti): the same files as this directory's
+# PKGBUILD packages. Run on an arm64 Debian with build-essential,
+# libxkbcommon-dev, libwayland-dev, libvulkan-dev, libfontconfig-dev,
+# libdbus-1-dev and a Rust toolchain (rustup's stable; CARGO names another
+# cargo), with denial-apps, gpui-touch and Phonewave side by side, as the
+# PKGBUILD expects.
+#   image/recipes/denial-apps/build-deb OUTDIR [DENIAL_APPS]
+set -eu
+out=$(realpath "${1:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
+src=$(realpath "${2:-$here/../../../../denial-apps}")
+cargo=${CARGO:-cargo}
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "build-deb: needs an arm64 Debian" >&2; exit 1; }
+# The version: the date and commit of denial-apps.
+ver=$(git -C "$src" log -1 --format=%cd --date=format:%Y.%m.%d).g$(git -C "$src" log -1 --format=%h)
+
+(cd "$src" && "$cargo" build --release --locked -p calls -p messages)
+bin=$src/target/release
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+umask 022
+
+# app APP DESKTOP-NAME DESCRIPTION: the binary, its desktop file and icon.
+app() {
+	pkg=$work/$1
+	install -Dm755 "$bin/$1" "$pkg/usr/lib/denial-apps/$1"
+	d=$pkg/usr/share/applications/org.denialwm.$2.desktop
+	install -Dm644 "$src/apps/$1/org.denialwm.$2.desktop" "$d"
+	sed -i "s|^Exec=.*/$1\\b|Exec=/usr/lib/denial-apps/$1|" "$d"
+	install -Dm644 "$src/apps/$1/org.denialwm.$2.png" \
+		"$pkg/usr/share/icons/hicolor/512x512/apps/org.denialwm.$2.png"
+	install -Dm644 "$src/LICENSE.md" "$pkg/usr/share/doc/denial-app-$1/copyright"
+}
+deb() {
+	pkg=$work/$1
+	install -d "$pkg/DEBIAN"
+	cat > "$pkg/DEBIAN/control" <<EOF
+Package: denial-app-$1
+Version: $ver-0
+Architecture: arm64
+Maintainer: Phonewave
+Depends: libc6, libgcc-s1, libxkbcommon0, libwayland-client0, libvulkan1, libfontconfig1, dmail
+Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
+Homepage: https://github.com/denialwm/denial-apps
+Description: $2
+EOF
+	dpkg-deb --root-owner-group --build "$pkg" "$out/denial-app-${1}_$ver-0_arm64.deb"
+}
+
+app calls Calls
+deb calls "Phone calls and contacts for Denial"
+app messages Messages
+install -Dm755 "$bin/messages-notifier" "$work/messages/usr/lib/denial-apps/messages-notifier"
+u=$work/messages/usr/lib/systemd/user
+install -Dm644 "$src/apps/messages/packaging/messages-notifier.service" "$u/messages-notifier.service"
+sed -i 's|^ExecStart=.*|ExecStart=/usr/lib/denial-apps/messages-notifier|' "$u/messages-notifier.service"
+install -d "$u/graphical-session.target.wants"
+ln -s ../messages-notifier.service "$u/graphical-session.target.wants/messages-notifier.service"
+deb messages "Messages for Denial"
