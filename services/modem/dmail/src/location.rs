@@ -31,7 +31,9 @@ const GET_XTRA_VALIDITY: u16 = 0x37;
 const INJECT_UTC_TIME: u16 = 0x38;
 const SET_ENGINE_LOCK: u16 = 0x3a;
 const GET_ENGINE_LOCK: u16 = 0x3b;
+const SET_OPERATION_MODE: u16 = 0x4a;
 const GET_OPERATION_MODE: u16 = 0x4b;
+const INVALID_ARGUMENT: u16 = 0x30;
 
 const EVENT_POSITION: u64 = 1 << 0;
 const EVENT_SATELLITES: u64 = 1 << 1;
@@ -40,14 +42,26 @@ const EVENT_XTRA_WANTED: u64 = 1 << 5;
 const EVENT_ENGINE_STATE: u64 = 1 << 7;
 const EVENT_FIX_SESSION: u64 = 1 << 8;
 /// Without a client type the modem turns REGISTER_EVENTS down with
-/// InvalidArgument. 3: a privileged client. The 12R (SM8550) takes 1, the
-/// platform's own framework, too; the RedMagic 11 Pro (SM8850) turns 1 down
-/// with InvalidArgument and takes only 3 (tested 2026-11-18).
-const CLIENT_TYPE: u32 = 3;
+/// InvalidArgument. 1, the platform's own framework, as stock Android's HAL
+/// registers: newer modems want its string id with it, and the RedMagic 11
+/// Pro (SM8850) turned 1 down with InvalidArgument without one. 3, a
+/// privileged client: the 12R takes both; the OnePlus 15's modem registers
+/// it but refuses its sessions with GeneralError (tested 2026-12-07).
+const CLIENT_FRAMEWORK: u32 = 1;
+const CLIENT_PRIVILEGED: u32 = 3;
+/// The string id of stock Android's location HAL.
+const FRAMEWORK_ID: &[u8] = b"MHAL";
+
+/// Engine lock subscriptions: all of them, as stock Android sets the lock.
+const SUBSCRIPTION_ALL: u32 = 3;
 
 /// Engine locks: who may start a session.
 pub const LOCK_NONE: u32 = 1;
 pub const LOCK_ALL: u32 = 4;
+
+/// Positions from the satellites alone, as stock Android asks before a
+/// session.
+const MODE_STANDALONE: u32 = 4;
 
 const PERIODIC: u32 = 1;
 /// The accuracy a fix must reach to be final. High held every report "in
@@ -128,8 +142,12 @@ pub async fn engine_lock(loc: &Client) -> Result<u32, Error> {
         .ok_or(Error::Malformed("engine lock"))
 }
 
+/// Sets the lock on every subscription, for no client in particular.
 pub async fn set_engine_lock(loc: &Client, lock: u32) -> Result<(), Error> {
-    let msg = Message::request(SET_ENGINE_LOCK).with(0x01, lock.to_le_bytes());
+    let msg = Message::request(SET_ENGINE_LOCK)
+        .with(0x01, lock.to_le_bytes())
+        .with(0x10, SUBSCRIPTION_ALL.to_le_bytes())
+        .with(0x12, 0u64.to_le_bytes());
     ask(loc, msg).await.map(drop)
 }
 
@@ -140,18 +158,37 @@ pub async fn operation_mode(loc: &Client) -> Result<u32, Error> {
         .ok_or(Error::Malformed("operation mode"))
 }
 
-/// Asks for position and satellite reports, and for the engine's requests.
-pub async fn register(loc: &Client) -> Result<(), Error> {
+/// Asks for positions from the satellites alone.
+pub async fn set_standalone(loc: &Client) -> Result<(), Error> {
+    let msg = Message::request(SET_OPERATION_MODE).with(0x01, MODE_STANDALONE.to_le_bytes());
+    ask(loc, msg).await.map(drop)
+}
+
+/// Asks for position and satellite reports, and for the engine's requests:
+/// as the platform's framework, as stock Android does, else, where the modem
+/// turns that down, as a privileged client. Returns the client type taken.
+pub async fn register(loc: &Client) -> Result<&'static str, Error> {
     let mask = EVENT_POSITION
         | EVENT_SATELLITES
         | EVENT_INJECT_TIME
         | EVENT_XTRA_WANTED
         | EVENT_ENGINE_STATE
         | EVENT_FIX_SESSION;
-    let msg = Message::request(REGISTER_EVENTS)
+    let framework = Message::request(REGISTER_EVENTS)
         .with(0x01, mask.to_le_bytes())
-        .with(0x11, CLIENT_TYPE.to_le_bytes());
-    loc.call(msg, TIMEOUT).await.map(drop)
+        .with(0x10, FRAMEWORK_ID)
+        .with(0x11, CLIENT_FRAMEWORK.to_le_bytes())
+        .with(0x12, [0u8]);
+    match loc.call(framework, TIMEOUT).await {
+        Ok(_) => Ok("framework"),
+        Err(Error::Qmi(INVALID_ARGUMENT)) => {
+            let privileged = Message::request(REGISTER_EVENTS)
+                .with(0x01, mask.to_le_bytes())
+                .with(0x11, CLIENT_PRIVILEGED.to_le_bytes());
+            loc.call(privileged, TIMEOUT).await.map(|_| "privileged")
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// Starts a session that reports every second until `stop`.

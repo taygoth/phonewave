@@ -373,10 +373,15 @@ instead (Broadcom receiver, below).
   on a short-lived client of their own, so the session's client only carries
   reports. The modem ends a session whose client closes.
 - Registering for events needs TLV 0x11, the client type, else
-  InvalidArgument. dmail registers as 3, privileged: the RedMagic 11 Pro
-  (SM8850) turns 1, the platform's framework, down with InvalidArgument; the
-  12R takes both. Starting a session with the engine locked fails with
-  GeneralError.
+  InvalidArgument. dmail registers as 1, the platform's framework, with stock
+  Android's HAL's string id `MHAL` (TLV 0x10), which newer modems want with
+  it, and falls back to 3, privileged, where the modem turns that down with
+  InvalidArgument. The OnePlus 15 registers a privileged client but refuses
+  its sessions with GeneralError; the 12R takes both types. Starting a
+  session with the engine locked also fails with GeneralError.
+- The lock is set for all subscriptions (TLV 0x10, 3) and no client in
+  particular (TLV 0x12, 0), as stock Android sets it; before a session dmail
+  asks for standalone positions (SET_OPERATION_MODE), as stock Android does.
 - dmail gives the engine the time when the kernel says the clock is
   synchronized, at the start and when the engine asks.
 - Predicted orbits (XTRA): Qualcomm's `xtra3grcej.bin` (GPS, GLONASS,
