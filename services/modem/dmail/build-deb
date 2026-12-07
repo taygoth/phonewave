@@ -1,0 +1,51 @@
+#!/bin/sh
+# Builds dmail as a Debian package, for the phones that run Debian
+# (devices/infiniti): the same files as image/recipes/dmail, through the
+# same make install. Run on an arm64 Debian with build-essential and a Rust
+# toolchain of at least Cargo.toml's rust-version (rustup's stable; trixie's
+# rustc is older); CARGO names another cargo.
+#   services/modem/dmail/build-deb OUTDIR
+set -eu
+out=$(realpath "${1:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
+# The version as the Arch package's: the date of the last commit under this
+# directory and the number of commits that touched it.
+date=$(git -C "$here" log -1 --format=%cd --date=format:%Y.%m.%d -- . 2>/dev/null || true)
+ver=${date:-0}.r$(git -C "$here" rev-list --count HEAD -- . 2>/dev/null || echo 0)
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "build-deb: needs an arm64 Debian" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# Build out of the checkout, so it stays clean.
+cp -r "$here/." "$work/src"
+rm -rf "$work/src/target"
+make -C "$work/src" ${CARGO:+CARGO="$CARGO"}
+pkg=$work/pkg
+make -C "$work/src" install DESTDIR="$pkg"
+# Debian keeps the licence in the package's doc directory.
+mv "$pkg/usr/share/licenses/dmail/LICENSE" "$work/LICENSE"
+rm -r "$pkg/usr/share/licenses"
+install -Dm644 "$work/LICENSE" "$pkg/usr/share/doc/dmail/copyright"
+
+install -d "$pkg/DEBIAN"
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: dmail
+Version: $ver-0
+Architecture: arm64
+Maintainer: Phonewave
+Depends: libc6, libgcc-s1, dbus, qrtr, rmtfs, tqftpserv, curl
+Conflicts: modemmanager
+Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
+Description: Modem service over QMI
+ Phonewave's dmail: SIM, calls, messages and mobile data on Qualcomm
+ phones, on the system bus as org.dmail.
+EOF
+find "$pkg/etc" -type f | sed "s|^$pkg||" > "$pkg/DEBIAN/conffiles"
+# The dmail group, which the bus policy names.
+cat > "$pkg/DEBIAN/postinst" <<EOF
+#!/bin/sh
+set -e
+[ "\$1" != configure ] || systemd-sysusers dmail.conf
+EOF
+chmod 755 "$pkg/DEBIAN/postinst"
+dpkg-deb --root-owner-group --build "$pkg" "$out/dmail_$ver-0_arm64.deb"

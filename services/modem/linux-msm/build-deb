@@ -1,0 +1,84 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+# Builds qrtr, rmtfs and tqftpserv as Debian packages, for the phones that run
+# Debian (devices/infiniti): the same files as image/recipes/linux-msm, from
+# the same commits, with the same patches and units. They replace Debian's
+# libqrtr1, qrtr-tools, rmtfs and tqftpserv. Run on an arm64 Debian with
+# build-essential, libudev-dev, liblzma-dev and libzstd-dev.
+#   services/modem/linux-msm/build-deb OUTDIR
+set -eu
+out=$(realpath "${1:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
+recipe=$here/../../../image/recipes/linux-msm/PKGBUILD
+# The commits, hashes and version are the Arch recipe's.
+val() { sed -n "s/^$1=//p" "$recipe" | tr -d "'\""; }
+qrtr=$(val _qrtr) rmtfs=$(val _rmtfs) tqftpserv=$(val _tqftpserv)
+ver=$(val pkgver)-$(val pkgrel)
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "build-deb: needs an arm64 Debian" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+sed -n '/^sha256sums=(/,/)/p' "$recipe" | grep -o "[0-9a-f]\{64\}" > sums
+i=0
+for p in qrtr:$qrtr rmtfs:$rmtfs tqftpserv:$tqftpserv; do
+	name=${p%%:*} commit=${p#*:}
+	i=$((i + 1))
+	curl -fsSL -o "$name.tar.gz" "https://github.com/linux-msm/$name/archive/$commit.tar.gz"
+	echo "$(sed -n "${i}p" sums)  $name.tar.gz" | sha256sum -c --quiet
+	tar xzf "$name.tar.gz"
+done
+for p in "$here"/rmtfs-*.patch; do patch -d "rmtfs-$rmtfs" -Np1 -s < "$p"; done
+for p in "$here"/tqftpserv-*.patch; do patch -d "tqftpserv-$tqftpserv" -Np1 -s < "$p"; done
+
+cc="gcc -O2 -g -Wall"
+q=$work/qrtr-$qrtr r=$work/rmtfs-$rmtfs t=$work/tqftpserv-$tqftpserv
+(cd "$q" &&
+	$cc -shared -fPIC -Iinclude -Wl,-soname,libqrtr.so.1 lib/logging.c lib/qmi.c lib/qrtr.c -o libqrtr.so.1.2 &&
+	ln -sf libqrtr.so.1.2 libqrtr.so.1 && ln -sf libqrtr.so.1 libqrtr.so &&
+	$cc -Iinclude src/addr.c src/cfg.c -L. -lqrtr -o qrtr-cfg &&
+	$cc -Iinclude src/lookup.c -L. -lqrtr -o qrtr-lookup)
+(cd "$r" && $cc -I"$q/include" qmi_rmtfs.c rmtfs.c rproc.c sharedmem.c storage.c util.c \
+	-L"$q" -lqrtr -ludev -lpthread -o rmtfs)
+(cd "$t" && $cc -I"$q/include" -DHAVE_XZ -DHAVE_ZSTD translate.c tqftpserv.c xz-decompress.c zstd-decompress.c \
+	-L"$q" -lqrtr -llzma -lzstd -o tqftpserv)
+
+# package NAME DEPENDS DESCRIPTION [CONTROL-LINES]: $work/NAME is the root.
+package() {
+	install -d "$work/$1/DEBIAN"
+	{
+		echo "Package: $1"
+		echo "Version: $ver"
+		echo "Architecture: arm64"
+		echo "Maintainer: Phonewave"
+		echo "Depends: $2"
+		[ -z "${4:-}" ] || echo "$4"
+		echo "Installed-Size: $(du -sk "$work/$1/usr" | cut -f1)"
+		echo "Homepage: https://github.com/linux-msm"
+		echo "Description: $3"
+	} > "$work/$1/DEBIAN/control"
+	dpkg-deb --root-owner-group --build "$work/$1" "$out/${1}_${ver}_arm64.deb"
+}
+
+d=$work/qrtr
+install -Dm755 "$q/libqrtr.so.1.2" -t "$d/usr/lib"
+ln -s libqrtr.so.1.2 "$d/usr/lib/libqrtr.so.1"
+install -Dm755 "$q/qrtr-cfg" "$q/qrtr-lookup" -t "$d/usr/bin"
+install -Dm644 "$q/LICENSE" "$d/usr/share/doc/qrtr/copyright"
+install -d "$d/DEBIAN"
+echo "activate-noawait ldconfig" > "$d/DEBIAN/triggers"
+package qrtr "libc6" "Qualcomm IPC Router library and tools" \
+	"Provides: libqrtr1, qrtr-tools
+Conflicts: libqrtr1, qrtr-tools
+Replaces: libqrtr1, qrtr-tools"
+d=$work/rmtfs
+install -Dm755 "$r/rmtfs" -t "$d/usr/bin"
+install -Dm644 "$here/rmtfs.service" -t "$d/usr/lib/systemd/system"
+install -Dm644 "$r/LICENSE" "$d/usr/share/doc/rmtfs/copyright"
+package rmtfs "libc6, libudev1, qrtr" "Qualcomm modem file system service, from the phone's own partitions"
+d=$work/tqftpserv
+install -Dm755 "$t/tqftpserv" -t "$d/usr/bin"
+install -Dm755 "$here/tqftpserv-stock" -t "$d/usr/lib/tqftpserv"
+install -Dm644 "$here/tqftpserv.service" "$here/tqftpserv-stock.service" -t "$d/usr/lib/systemd/system"
+install -Dm644 "$t/LICENSE" "$d/usr/share/doc/tqftpserv/copyright"
+package tqftpserv "libc6, liblzma5, libzstd1, qrtr, util-linux, mount" "Qualcomm modem file server over QRTR"
