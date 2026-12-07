@@ -2,10 +2,11 @@
 Description=Start the ADSP
 Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
 # The remoteproc driver is built in and tries the firmware before the root
-# filesystem is mounted; start the ADSP again once /usr/lib/firmware is there.
-ConditionPathExists=/usr/lib/firmware/qcom/kaanapali/OnePlus/Infiniti/adsp.mbn
+# filesystem is mounted; start the ADSP again once the modem partition's
+# firmware is bound into the tail (stock-firmware.conf).
+ConditionPathExists=/usr/lib/modules/%v/firmware/qcom/kaanapali/OnePlus/Infiniti/adsp.mdt
 DefaultDependencies=no
-After=local-fs.target
+After=local-fs.target infiniti-stock-firmware.service
 Before=sysinit.target
 
 [Service]

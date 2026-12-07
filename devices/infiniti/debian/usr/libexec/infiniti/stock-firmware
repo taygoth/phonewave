@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# What the image's early userspace does on Arch's phones before systemd, for
+# Debian, which boots without it: the kernel looks for firmware in the
+# running release's tail first, and image/stock-firmware binds the booted
+# slot's modem partition, read-only, into it.
+set -eu
+release=$(uname -r)
+dir=/usr/lib/modules/$release
+slot=$(sed -n 's/.*androidboot\.slot_suffix *= *"\{0,1\}\(_[ab]\).*/\1/p' \
+	/proc/bootconfig /proc/cmdline 2>/dev/null | head -n 1)
+# A kernel booted with its own command line, and without bootconfig, names
+# no slot: take the first modem partition there is.
+if [ -z "$slot" ]; then
+	for s in _a _b; do
+		[ -e "/dev/disk/by-partlabel/modem$s" ] && { slot=$s; break; }
+	done
+fi
+printf %s "$dir/firmware" > /sys/module/firmware_class/parameters/path
+exec "$dir/libexec/stock-firmware" "$dir" "$slot"

@@ -1,0 +1,18 @@
+[Unit]
+Description=The ADSP, CDSP, modem and IPA firmware from the modem partition, read-only
+Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
+# Arch's phones get this from the image's early userspace. The modem
+# partitions are found by their labels, which udev makes after the root is
+# mounted; both slots have one: wait for modem_a.
+DefaultDependencies=no
+Requires=dev-disk-by\x2dpartlabel-modem_a.device
+After=local-fs.target dev-disk-by\x2dpartlabel-modem_a.device
+Before=infiniti-adsp.service infiniti-ipa.service sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/infiniti/stock-firmware
+
+[Install]
+WantedBy=sysinit.target

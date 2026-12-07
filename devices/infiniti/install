@@ -7,8 +7,10 @@
 # another. Needs on the phone: denial, dbus-user-session, polkitd, for
 # Wi-Fi in Settings network-manager, for sound pipewire, pipewire-pulse,
 # wireplumber and alsa-ucm-conf, and for the speaker topology python3 and
-# alsa-utils; and hexagonrpcd, steinerd and fastrpc-audio, from build-deb
-# under services/sensors and services/dsp/fastrpc.
+# alsa-utils; hexagonrpcd, steinerd and fastrpc-audio, from build-deb
+# under services/sensors and services/dsp/fastrpc; and for the modem
+# qrtr-tools, rmtfs, tqftpserv and dmail, from build-deb under
+# services/modem/linux-msm and services/modem/dmail.
 #   devices/infiniti/install ROOT USER RELEASE
 set -eu
 root=${1:?root}
@@ -43,7 +45,12 @@ cp -r "$here/boot/tail/." "$tail/"
 cp -r "$tail/systemd/system/." "$root/usr/lib/systemd/system/"
 cp -r "$tail/firmware/." "$root/usr/lib/firmware/"
 rm -r "$tail/systemd" "$tail/firmware"
-cp -r "$here/debian/." "$root/"
+# The firmware the phone's modem partition holds, as image/boot-tail lays it
+# out: debian/'s infiniti-stock-firmware binds it into the tail's firmware/.
+target=$(. "$tail/stock-firmware.conf"; echo "$target")
+install -Dm755 "$here/../../image/stock-firmware" "$tail/libexec/stock-firmware"
+mkdir -p "$tail/firmware/$target"
+cp -a "$here/debian/." "$root/"
 
 uid=$(chroot "$root" id -u "$user")
 install -Dm644 /dev/stdin "$root/etc/systemd/system/denial.service.d/user.conf" <<EOF
