@@ -37,11 +37,11 @@ brings their dependencies, before running `install`.
 | `boot/tail/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
 | `boot/tail/systemd/system/infiniti-speaker-topology.service`, `boot/tail/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
 | `boot/tail/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
-| `boot/tail/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain, after the ADSP and its FastRPC node |
+| `boot/tail/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain; the ADSP's FastRPC node starts it each time it appears (`dev-fastrpc\x2dadsp\x2dsecure.device.wants/`) |
 | `boot/tail/dmail/device.toml` | dmail's device file: Kaanapali's IPA data endpoints, and the phone as its stock Android names it, for VoLTE |
 | `boot/tail/systemd/system/infiniti-modem-feature-map.service`, `boot/tail/infiniti/modem-feature-map` | hands the modem the phone's feature map, from `oplusreserve1`, before dmail starts it: without it the modem has no IMEI |
 | `boot/tail/systemd/system/infiniti-ipa.service` | brings IPA, a module, up before dmail starts the modem, binding it again where it probed before its firmware was there |
-| `boot/tail/systemd/system/*.target.wants/`, `dmail.service.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, the audio domain's adsprpcd, dmail with the feature map and IPA and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
+| `boot/tail/systemd/system/*.target.wants/`, `dmail.service.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, dmail with the feature map and IPA and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
 | `debian/usr/lib/systemd/system/denial.service.d/55-foot.conf` | Debian's terminal |
 | `debian/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
 | `debian/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet. A tail cannot carry a polkit rule; the image will need its own answer |
