@@ -167,7 +167,8 @@ def module_cfg(iid, params):
     for pid in sorted(params):
         p = params[pid]
         body += struct.pack("<IIII", iid, pid, len(p), 0) + p + b"\0" * (-len(p) % 8)
-    words = [len(body), MODULE_CFG, 0, 0] + list(struct.unpack(f"<{len(body) // 4}I", body))
+    # The size counts the 16-byte header, as the kernel reads it
+    words = [16 + len(body), MODULE_CFG, 0, 0] + list(struct.unpack(f"<{len(body) // 4}I", body))
     return ",\n".join(",".join(f"0x{w:08x}" for w in words[i:i + 4])
                       for i in range(0, len(words), 4))
 
