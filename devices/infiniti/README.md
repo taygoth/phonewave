@@ -10,11 +10,11 @@ drop-ins the hardware needs, with the `<target>.wants/` links that turn them
 on, the firmware link and the phone's own files under `infiniti/`, which the
 units read from `/usr/lib/modules/RELEASE/infiniti`. There is no
 `build-boot.sh` yet: the kernel is not in linux-perpetua. Until then
-`install ROOT USER RELEASE` puts the tail into a Debian root, at
-`/usr/lib/modules/RELEASE` with its units in `/usr/lib/systemd/system` and its
-firmware in `/usr/lib/firmware`, together with `debian/` (Debian's own
-additions), the parts of `image/rootfs` a Debian root can use, the card's UCM
-profile and the account Denial runs as.
+`install ROOT USER RELEASE AUDIOREACH_TOPOLOGY` puts the tail into a Debian
+root, at `/usr/lib/modules/RELEASE` with its units in `/usr/lib/systemd/system`
+and its firmware in `/usr/lib/firmware`, together with the speaker topology
+(see Audio), `debian/` (Debian's own additions), the parts of `image/rootfs` a
+Debian root can use, the card's UCM profile and the account Denial runs as.
 
 The image's own services come to Debian as packages built on an arm64
 Debian from the same sources as Arch's: `services/sensors/hexagonrpcd`,
@@ -100,7 +100,7 @@ and limits what the speakers are sent. The ADSP's AudioReach topology is
 `audio/OnePlus-15.m4`; `audio/OnePlus-15-nosb.m4` is the same without
 protection. `audio/build` turns them, with the macros of linux-msm's
 audioreach-topology, into a configuration and a topology in the tail's
-`infiniti/`; on Debian, after `install`:
+`infiniti/`; `install` runs it, and any other root needs it run so:
 
 ```
 devices/infiniti/audio/build ~/.cache/phonewave/src/audioreach-topology ROOT/usr/lib/modules/RELEASE/infiniti
