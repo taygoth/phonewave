@@ -10,11 +10,13 @@ drop-ins the hardware needs, with the `<target>.wants/` links that turn them
 on, the firmware link and the phone's own files under `infiniti/`, which the
 units read from `/usr/lib/modules/RELEASE/infiniti`. There is no
 `build-boot.sh` yet: the kernel is not in linux-perpetua. Until then
-`install ROOT USER RELEASE AUDIOREACH_TOPOLOGY` puts the tail into a Debian
-root, at `/usr/lib/modules/RELEASE` with its units in `/usr/lib/systemd/system`
-and its firmware in `/usr/lib/firmware`, together with the speaker topology
-(see Audio), `debian/` (Debian's own additions), the parts of `image/rootfs` a
-Debian root can use, the card's UCM profile and the account Denial runs as.
+`install ROOT USER RELEASE AUDIOREACH_TOPOLOGY [VAULT]` puts the tail into a
+Debian root, at `/usr/lib/modules/RELEASE` with its units in
+`/usr/lib/systemd/system` and its firmware in `/usr/lib/firmware`, together
+with the speaker topology and, given the vault, the voice call profile (see
+Audio and Calls), `debian/` (Debian's own additions), the parts of
+`image/rootfs` a Debian root can use, the card's UCM profile and the account
+Denial runs as.
 
 The image's own services come to Debian as packages built on an arm64
 Debian from the same sources as Arch's: `services/sensors/hexagonrpcd`,
@@ -136,3 +138,26 @@ NXP's speaker protection modules, `libtfadsp_sb5_5_{rx,tx}.so`, are in the
 stock `odm`'s `lib/rfsa/adsp`. `infiniti-odm.service` maps `odm` from `super`
 read-only at `/run/infiniti/odm`, and adsprpcd, from `services/dsp/fastrpc`,
 serves them to the ADSP's audio domain.
+
+## Calls
+
+The modem hands a call's speech to the ADSP, which plays and records it once
+the kernel's q6apm voice session has opened and started two graphs from the
+card's voice profile, `qcom/kaanapali/OnePlus-15-voice.bin`. voicegen makes
+the profile from the stock ACDB in `odm`'s `etc/acdbdata/acdb_cal.acdb` as
+`audio/voice.toml` says, the way stock opens the graphs for a call on the
+earpiece: the handset's RX graph, which has no speaker protection, and the
+handset microphone's TX graph with Fluence Endfire, stock's choice. Oplus's
+own modules in both graphs are built into the ADSP image. The profile is
+vendor data: copy `odm`'s ACDB into a vault at
+`infiniti/reference/stock-audio/odm/etc/acdbdata/`, build voicegen
+(`make -C services/audio/voicegen`) and give `install` the vault, or run
+
+```
+services/audio/voicegen/voiceprofile.py --vault VAULT devices/infiniti/audio/voice.toml ROOT/usr/lib/firmware/qcom/kaanapali/OnePlus-15-voice.bin
+```
+
+The earpiece is the top TFA9865. Stock switches it to its receiver profile;
+the UCM verb `Voice Call` plays it alone at about that profile's level, the
+bottom one off, and records AMIC1, as the profile reads one microphone
+channel. callaudio switches the card to the verb for as long as a call runs.

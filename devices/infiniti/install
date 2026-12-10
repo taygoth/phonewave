@@ -12,13 +12,16 @@
 # qrtr-tools, rmtfs, tqftpserv and dmail, from build-deb under
 # services/modem/linux-msm and services/modem/dmail. AUDIOREACH_TOPOLOGY is a
 # checkout of linux-msm's audioreach-topology, whose macros build the speaker
-# topology (m4 and alsatplg needed here).
-#   devices/infiniti/install ROOT USER RELEASE AUDIOREACH_TOPOLOGY
+# topology (m4 and alsatplg needed here). VAULT, when given, holds the stock
+# ACDB audio/voice.toml names; services/audio/voicegen, built here, makes the
+# voice call profile from it. Without it the card has no calls.
+#   devices/infiniti/install ROOT USER RELEASE AUDIOREACH_TOPOLOGY [VAULT]
 set -eu
 root=${1:?root}
 user=${2:?user}
 release=${3:?release}
 macros=${4:?audioreach-topology}
+vault=${5:-}
 here=$(cd "$(dirname "$0")" && pwd)
 image=$here/../../image/rootfs
 
@@ -52,6 +55,13 @@ rm -r "$tail/systemd" "$tail/firmware"
 # first start, and the topology without protection: without them
 # infiniti-speaker-topology fails and the card does not start.
 "$here/audio/build" "$macros" "$tail/infiniti"
+# The voice call profile the card reads when it probes, beside the topology.
+# It is made from vendor data: it never goes into this repository.
+if [ -n "$vault" ]; then
+  mkdir -p "$root/usr/lib/firmware/qcom/kaanapali"
+  python3 "$here/../../services/audio/voicegen/voiceprofile.py" --vault "$vault" \
+    "$here/audio/voice.toml" "$root/usr/lib/firmware/qcom/kaanapali/OnePlus-15-voice.bin"
+fi
 # The firmware the phone's modem partition holds, as image/boot-tail lays it
 # out: debian/'s infiniti-stock-firmware binds it into the tail's firmware/.
 target=$(. "$tail/stock-firmware.conf"; echo "$target")
@@ -81,7 +91,8 @@ chroot "$root" systemctl enable denial.service >/dev/null
 # The card's UCM profile, which Arch's phones get from alsa-ucm-phonewave.
 for f in \
     conf.d/kaanapali/OnePlus-15.conf \
-    Qualcomm/kaanapali/OnePlus-15/HiFi.conf; do
+    Qualcomm/kaanapali/OnePlus-15/HiFi.conf \
+    Qualcomm/kaanapali/OnePlus-15/VoiceCall.conf; do
   install -Dm644 "$here/../../services/audio/ucm/ucm2/$f" "$root/usr/share/alsa/ucm2/$f"
 done
 # Settings joins Wi-Fi through NetworkManager; netdev lets the account manage
