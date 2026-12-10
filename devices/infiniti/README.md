@@ -79,8 +79,9 @@ IPA is a module: built in, it probes before the modem partition's firmware is
 bound in. `infiniti-ipa` brings it up before the modem, which it has to
 precede.
 
-Bluetooth needs bluez and the WCN7860 firmware `qca/brhbtfw20.mbn` and
-`qca/brhbtnv20.bin` from the phone's `bluetooth` partition.
+Bluetooth needs bluez and the WCN7860 firmware `qca/brhbtfw20.tlv` and
+`qca/brhbtnv20.bin` from the phone's `bluetooth` partition. The device tree
+names both, and a patch named there is sent as TLV, so the `.mbn` will not do.
 
 The sensors (lsm6dsv, ak09919, tcs3760 proximity and under-display colour
 sensor) sit on the ADSP. hexagonrpcd and steinerd from `services/sensors`
