@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Mount the phone's stock odm partition read-only at DIR.
+"""Mount one of the phone's stock partitions in super read-only at DIR.
 
-    stock-odm DIR
+    stock-odm [--unmount] DIR [PARTITION]
 
-odm is a logical partition inside super. Maps the booted slot's odm (the
-other slot's when the booted one has none, or the first one that has it when
-the command line names no slot) read-only with device-mapper and mounts it at
-DIR. The ADSP's audio domain loads NXP's speaker protection modules,
-lib/rfsa/adsp/libtfadsp_sb5_5_{rx,tx}.so, from there. Nothing is copied and
-nothing is ever written to the partition.
+PARTITION, odm by default, is a logical partition inside super. Maps the
+booted slot's (the other slot's when the booted one has none, or the first
+one that has it when the command line names no slot) read-only with
+device-mapper and mounts it at DIR. The ADSP's audio domain loads NXP's
+speaker protection modules, lib/rfsa/adsp/libtfadsp_sb5_5_{rx,tx}.so, from
+odm; the video codec's firmware, firmware/vpu40_2v.mbn, is in vendor.
+Nothing is copied and nothing is ever written to the partition.
 """
 import os
 import re
@@ -18,7 +19,6 @@ import subprocess
 import sys
 
 SUPER = "/dev/disk/by-partlabel/super"
-DM = "stock-odm"
 
 
 def booted_slot():
@@ -67,42 +67,49 @@ def linear_table(device, partition, slot):
     return None
 
 
-def mount(out, slot):
-    """Mount slot's odm at out; False when the slot has none."""
-    table = linear_table(os.path.realpath(SUPER), "odm" + slot, slot)
+def mount(out, partition, slot):
+    """Mount slot's partition at out; False when the slot has none."""
+    table = linear_table(os.path.realpath(SUPER), partition + slot, slot)
     if table is None:
         return False
-    subprocess.run(["dmsetup", "remove", DM], stderr=subprocess.DEVNULL, check=False)
-    subprocess.run(["dmsetup", "create", "--readonly", DM], input=table, text=True, check=True)
+    dm = "stock-" + partition
+    subprocess.run(["dmsetup", "remove", dm], stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["dmsetup", "create", "--readonly", dm], input=table, text=True, check=True)
     os.makedirs(out, exist_ok=True)
-    if subprocess.run(["mount", "-o", "ro,nodev,nosuid,noexec", f"/dev/mapper/{DM}", out]).returncode:
-        subprocess.run(["dmsetup", "remove", DM], check=False)
+    if subprocess.run(["mount", "-o", "ro,nodev,nosuid,noexec", f"/dev/mapper/{dm}", out]).returncode:
+        subprocess.run(["dmsetup", "remove", dm], check=False)
         return False
-    print(f"stock-odm: odm{slot} at {out}")
+    print(f"stock-odm: {partition}{slot} at {out}")
     return True
 
 
-def unmount(out):
+def unmount(out, partition):
     if subprocess.run(["mountpoint", "-q", out]).returncode == 0:
         subprocess.run(["umount", out], check=True)
-    subprocess.run(["dmsetup", "remove", DM], stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["dmsetup", "remove", "stock-" + partition],
+                   stderr=subprocess.DEVNULL, check=False)
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--unmount":
-        unmount(sys.argv[2])
+    args = sys.argv[1:]
+    unmounting = args[:1] == ["--unmount"]
+    if unmounting:
+        args = args[1:]
+    if len(args) not in (1, 2):
+        sys.exit("usage: stock-odm [--unmount] DIR [PARTITION]")
+    out = args[0]
+    partition = args[1] if len(args) == 2 else "odm"
+    if unmounting:
+        unmount(out, partition)
         return
-    if len(sys.argv) != 2:
-        sys.exit("usage: stock-odm [--unmount] DIR")
-    out = sys.argv[1]
     if subprocess.run(["mountpoint", "-q", out]).returncode == 0:
         return
     booted = booted_slot()
     slots = [booted, {"_a": "_b", "_b": "_a"}[booted]] if booted else ["_a", "_b"]
     for slot in slots:
-        if mount(out, slot):
+        if mount(out, partition, slot):
             return
-    sys.exit("stock-odm: no odm in super")
+    sys.exit(f"stock-odm: no {partition} in super")
 
 
 if __name__ == "__main__":

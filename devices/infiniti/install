@@ -57,6 +57,8 @@ rm -r "$tail/systemd" "$tail/firmware"
 target=$(. "$tail/stock-firmware.conf"; echo "$target")
 install -Dm755 "$here/../../image/stock-firmware" "$tail/libexec/stock-firmware"
 mkdir -p "$tail/firmware/$target"
+# Where infiniti-vendor binds the vendor partition's firmware/.
+mkdir -p "$tail/firmware/qcom/kaanapali/oneplus/infiniti-vendor"
 cp -a "$here/debian/." "$root/"
 
 uid=$(chroot "$root" id -u "$user")

@@ -34,6 +34,7 @@ brings their dependencies, before running `install`.
 | `boot/tail/systemd/system/infiniti-adsp.service` | starts the ADSP once its firmware is bound in: the built-in remoteproc driver asks for it before that |
 | `boot/tail/systemd/system/hexagonrpcd.service.d/50-infiniti.conf` | starts hexagonrpcd after the ADSP and its FastRPC node: right after the ADSP, the sensors PD refuses the attach |
 | `boot/tail/systemd/system/infiniti-odm.service`, `boot/tail/infiniti/stock-odm` | mounts the stock `odm` from `super` read-only at `/run/infiniti/odm`, for the ADSP's speaker protection modules |
+| `boot/tail/systemd/system/infiniti-vendor.service` | mounts the stock `vendor` from `super` read-only at `/run/infiniti/vendor` (`stock-odm DIR vendor`) and binds its `firmware/` into the tail's `firmware/qcom/kaanapali/oneplus/infiniti-vendor`, for the video codec's `vpu40_2v.mbn`, signed for OnePlus |
 | `boot/tail/systemd/system/fastrpc-dsp-partition.service.d/infiniti.conf` | waits for the `dsp_a` label, which udev makes after the root is mounted |
 | `boot/tail/systemd/system/infiniti-speaker-topology.service`, `boot/tail/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
 | `boot/tail/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
@@ -41,7 +42,7 @@ brings their dependencies, before running `install`.
 | `boot/tail/dmail/device.toml` | dmail's device file: Kaanapali's IPA data endpoints, and the phone as its stock Android names it, for VoLTE |
 | `boot/tail/systemd/system/infiniti-modem-feature-map.service`, `boot/tail/infiniti/modem-feature-map` | hands the modem the phone's feature map, from `oplusreserve1`, before dmail starts it: without it the modem has no IMEI |
 | `boot/tail/systemd/system/infiniti-ipa.service` | brings IPA, a module, up before dmail starts the modem, binding it again where it probed before its firmware was there |
-| `boot/tail/systemd/system/*.target.wants/`, `dmail.service.wants/` | turn on the USB runtime PM, the ADSP, the speaker topology, hexagonrpcd, dmail with the feature map and IPA and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
+| `boot/tail/systemd/system/*.target.wants/`, `dmail.service.wants/` | turn on the USB runtime PM, the ADSP, the vendor partition, the speaker topology, hexagonrpcd, dmail with the feature map and IPA and, with the controller, the Bluetooth address; steinerd starts over D-Bus |
 | `debian/usr/lib/systemd/system/denial.service.d/55-foot.conf` | Debian's terminal |
 | `debian/usr/lib/systemd/system/denial.service.d/60-mesa-op15.conf` | Mesa from upstream main in /opt/mesa-op15, until a Debian Mesa has the Turnip fix Denial's Vulkan renderer needs; delete it then |
 | `debian/usr/share/polkit-1/rules.d/40-infiniti-no-poweroff.rules` | the session may not power off or suspend: the phone cannot wake from either without USB yet. A tail cannot carry a polkit rule; the image will need its own answer |
