@@ -38,8 +38,10 @@ keys = [
   [0xB3000000, 0xB3000001],  # VSID: DEFAULT
 ]
 # TX_CODEC_DMA_TX_3, the WCD9395 microphones: LPAIF_RXTX, TX3. Rate and
-# width as the backend link; channels as the ACDB gives the endpoint, read
-# from decimator 0 upwards.
+# width as the backend link; channels read from decimator 0 upwards.
 endpoint = 0x43af
 format = [48000, 16]
 codec_dma = [1, 4]
+# Two microphones for Endfire, decimators 0 and 1 (AMIC1, AMIC5); the ACDB
+# gives one. Stock records three, but three ADCs on at once garble here.
+channels = 2
