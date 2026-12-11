@@ -174,4 +174,7 @@ the telephoto), as the stock camera app shows them, and each camera's
 focus travel: the ultrawide's through its JD5516W and the front camera's
 through a part reading back 0xEB, both of which the DW9719 driver takes,
 the main camera's and the telephoto's through their DW9827C, which stock
-drives as an AK7375. None has colour calibration yet.
+drives as an AK7375. Colour is the stock tuning's, as chromatix-braun
+(services/camera/braun/tools) reads it: the locus from OPlus AWB's
+`awb_parameter` table, the matrices and lens shading from `com.qti.tuned`;
+the tunings' own AWB reference points are Qualcomm's placeholders.
