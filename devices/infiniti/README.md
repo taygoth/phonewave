@@ -166,8 +166,8 @@ channel. callaudio switches the card to the verb for as long as a call runs.
 ## Camera
 
 braun (services/camera/braun), in every image, finds the IMX906 main
-camera, the OV50D40 ultrawide and the S5KJN5 telephoto; the IMX709 front
-camera waits for its driver. The tail carries `braun/imx906.toml`,
+camera, the OV50D40 ultrawide, the S5KJN5 telephoto and the IMX709 front
+camera. The tail carries `braun/imx906.toml`,
 `ov50d40.toml` and `s5kjn5.toml`: each camera's role, its zoom against the
 main camera (0.6x for the ultrawide's 16 mm, 3.5x for the telephoto), as
 the stock camera app shows them, and its focus travel: the ultrawide's
