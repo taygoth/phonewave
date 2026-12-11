@@ -1,0 +1,4 @@
+# The OnePlus 15's telephoto: the Sunny S5KJN5 module, 3.5 times the main
+# camera.
+role = "telephoto"
+zoom = 3.5

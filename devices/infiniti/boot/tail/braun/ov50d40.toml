@@ -1,0 +1,4 @@
+# The OnePlus 15's ultrawide: the QTech OV50D40 module, 16 mm equivalent
+# against the main camera's 24 mm, 116 degrees across the diagonal.
+role = "ultrawide"
+zoom = 0.6
