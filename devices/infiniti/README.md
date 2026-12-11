@@ -41,7 +41,7 @@ brings their dependencies, before running `install`.
 | `boot/tail/systemd/system/infiniti-speaker-topology.service`, `boot/tail/infiniti/speaker-topology` | builds the speaker topology from the stock ACDB and calibration on the first start, and picks the one the kernel loads |
 | `boot/tail/firmware/qcom/kaanapali/OnePlus-15-tplg.bin` | the topology the kernel loads: a link to the one `speaker-topology` picks |
 | `boot/tail/systemd/system/adsprpcd_audiopd.service.d/infiniti.conf` | serves those modules (`odm`'s `lib/rfsa/adsp`) to the ADSP's audio domain; the ADSP's FastRPC node starts it each time it appears (`dev-fastrpc\x2dadsp\x2dsecure.device.wants/`) |
-| `boot/tail/braun/ov50d40.toml`, `boot/tail/braun/s5kjn5.toml` | braun's calibration files: the ultrawide's and the telephoto's role and zoom against the main camera (see Camera) |
+| `boot/tail/braun/imx906.toml`, `boot/tail/braun/ov50d40.toml`, `boot/tail/braun/s5kjn5.toml` | braun's calibration files: each rear camera's role, zoom and focus travel (see Camera) |
 | `boot/tail/dmail/device.toml` | dmail's device file: Kaanapali's IPA data endpoints, and the phone as its stock Android names it, for VoLTE |
 | `boot/tail/systemd/system/infiniti-modem-feature-map.service`, `boot/tail/infiniti/modem-feature-map` | hands the modem the phone's feature map, from `oplusreserve1`, before dmail starts it: without it the modem has no IMEI |
 | `boot/tail/systemd/system/infiniti-ipa.service` | brings IPA, a module, up before dmail starts the modem, binding it again where it probed before its firmware was there |
@@ -165,12 +165,12 @@ channel. callaudio switches the card to the verb for as long as a call runs.
 
 ## Camera
 
-braun (services/camera/braun), in every image, finds the OV50D40 ultrawide
-and the S5KJN5 telephoto; the IMX906 main camera and the IMX709 front camera
-wait for their drivers. The tail carries `braun/ov50d40.toml` and
-`s5kjn5.toml`: each camera's role and its zoom against the main camera
-(0.6x for the ultrawide's 16 mm, 3.5x for the telephoto), as the stock
-camera app shows them, and each one's focus travel: the ultrawide's
-through its JD5516W, which the DW9719 driver takes, the telephoto's
-through its DW9827C, which stock drives as an AK7375. Neither camera has
-colour calibration yet.
+braun (services/camera/braun), in every image, finds the IMX906 main
+camera, the OV50D40 ultrawide and the S5KJN5 telephoto; the IMX709 front
+camera waits for its driver. The tail carries `braun/imx906.toml`,
+`ov50d40.toml` and `s5kjn5.toml`: each camera's role, its zoom against the
+main camera (0.6x for the ultrawide's 16 mm, 3.5x for the telephoto), as
+the stock camera app shows them, and its focus travel: the ultrawide's
+through its JD5516W, which the DW9719 driver takes, the main camera's and
+the telephoto's through their DW9827C, which stock drives as an AK7375.
+None has colour calibration yet.
