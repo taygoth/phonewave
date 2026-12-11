@@ -7,7 +7,7 @@ Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
 DefaultDependencies=no
 Requires=dev-disk-by\x2dpartlabel-modem_a.device
 After=local-fs.target dev-disk-by\x2dpartlabel-modem_a.device
-Before=infiniti-adsp.service infiniti-ipa.service sysinit.target
+Before=infiniti-dsp.service infiniti-ipa.service sysinit.target
 
 [Service]
 Type=oneshot

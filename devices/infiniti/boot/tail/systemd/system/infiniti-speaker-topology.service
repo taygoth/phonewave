@@ -6,7 +6,7 @@ DefaultDependencies=no
 Wants=infiniti-odm.service
 After=local-fs.target infiniti-odm.service dev-disk-by\x2dpartlabel-persist.device
 Wants=dev-disk-by\x2dpartlabel-persist.device
-Before=infiniti-adsp.service sysinit.target
+Before=infiniti-dsp.service sysinit.target
 
 [Service]
 Type=oneshot

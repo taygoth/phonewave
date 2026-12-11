@@ -1,8 +1,8 @@
 [Unit]
-Description=Start the ADSP
+Description=Start the ADSP and the CDSP
 Documentation=file:///usr/share/doc/phonewave/infiniti/README.md
 # The remoteproc driver is built in and tries the firmware before the root
-# filesystem is mounted; start the ADSP again once the modem partition's
+# filesystem is mounted; start each DSP again once the modem partition's
 # firmware is bound into the tail (stock-firmware.conf).
 ConditionPathExists=/usr/lib/modules/%v/firmware/qcom/kaanapali/oneplus/infiniti/adsp.mdt
 DefaultDependencies=no
@@ -12,7 +12,7 @@ Before=sysinit.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = adsp ] || continue; [ "$(cat $r/state)" = running ] && exit 0; echo start > $r/state; exit; done; exit 1'
+ExecStart=/bin/sh -c 'fw=/usr/lib/modules/%v/firmware/qcom/kaanapali/oneplus/infiniti; for r in /sys/class/remoteproc/remoteproc*; do n=$(cat $r/name); case $n in adsp|cdsp) ;; *) continue ;; esac; [ -e $fw/$n.mdt ] || continue; [ "$(cat $r/state)" = running ] || echo start > $r/state || exit 1; done'
 
 [Install]
 WantedBy=sysinit.target
