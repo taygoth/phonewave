@@ -170,6 +170,7 @@ and the S5KJN5 telephoto; the IMX906 main camera and the IMX709 front camera
 wait for their drivers. The tail carries `braun/ov50d40.toml` and
 `s5kjn5.toml`: each camera's role and its zoom against the main camera
 (0.6x for the ultrawide's 16 mm, 3.5x for the telephoto), as the stock
-camera app shows them, and the ultrawide's focus travel through its
-JD5516W, which the DW9719 driver takes. The telephoto's DW9827C does not
-move yet, and neither camera has colour calibration.
+camera app shows them, and each one's focus travel: the ultrawide's
+through its JD5516W, which the DW9719 driver takes, the telephoto's
+through its DW9827C, which stock drives as an AK7375. Neither camera has
+colour calibration yet.
