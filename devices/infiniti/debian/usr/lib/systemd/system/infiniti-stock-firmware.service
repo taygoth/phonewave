@@ -12,7 +12,7 @@ Before=infiniti-dsp.service infiniti-ipa.service sysinit.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/libexec/infiniti/stock-firmware
+ExecStart=/bin/sh /usr/lib/modules/%v/infiniti/stock-firmware
 
 [Install]
 WantedBy=sysinit.target
