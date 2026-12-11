@@ -9,3 +9,23 @@ zoom = 3.5
 [focus]
 travel = [0x380, 0xfff]
 start = 0x600
+
+# Stock DNG colour (odm etc/camera/dng, ColorMatrix1 for A, ColorMatrix2 for D65):
+# grey under each light and the matrix from white-balanced raw to sRGB.
+[[locus]]
+ct = 2856.0
+rg = 0.7943
+bg = 0.4339
+
+[[locus]]
+ct = 6504.0
+rg = 0.5183
+bg = 0.7968
+
+[[ccm]]
+ct = 2856.0
+m = [2.08, -1.01, -0.07, -0.36, 1.56, -0.20, 0.06, -1.72, 2.66]
+
+[[ccm]]
+ct = 6504.0
+m = [1.85, -0.35, -0.50, -0.28, 1.62, -0.34, -0.04, -0.55, 1.60]
