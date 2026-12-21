@@ -654,12 +654,12 @@ last.
 | Speakers | partial | 2026-12-13, devices-1, user | Two TFA9865 with NXP's speaker protection on the ADSP work on the board kernel; wait for linux-perpetua #146, #147 and #148 and the phone's audio PR |
 | Microphones | partial | 2026-12-13, devices-1, user | WCD9395, two microphones, work on the board kernel; wait for linux-perpetua #148 and the phone's audio PR |
 | Headphone jack | none | | |
-| Mobile data | partial | 2026-12-13, devices-1, user | Works through dmail on the board kernel; waits for linux-perpetua #144 and the phone's modem PR |
-| SMS | partial | 2026-12-13, devices-1, user | Works through dmail on the board kernel; waits for linux-perpetua #144 and the phone's modem PR |
-| Calls | partial | 2026-12-13, devices-1, user | Work through dmail on the board kernel; wait for linux-perpetua #144 and the phone's modem PR |
+| Mobile data | works | 2026-12-16, devices-9, probe | dmail with IPA: an LTE data session on `rmnet_data0` |
+| SMS | works | 2026-12-13, devices-1, user | Through dmail, sent and received |
+| Calls | works | 2026-12-14, devices-4, user | Through dmail, in and out, over VoLTE |
 | Call audio | partial | 2026-12-13, devices-1, user | Earpiece, speaker and two microphones on the board kernel; waits for linux-perpetua #144 and #148 and the phone's PRs |
-| VoLTE | partial | 2026-12-13, devices-1, user | Works on the board kernel; waits for linux-perpetua #144 and the phone's modem PR |
-| GNSS | partial | 2026-12-13, devices-1, user | Works through dmail on the board kernel; waits for linux-perpetua #144 and the phone's modem PR |
+| VoLTE | works | 2026-12-16, devices-9, probe | IMS bearer up and registered with the device file's `[ims]` |
+| GNSS | works | 2026-12-13, devices-1, user | Positions through dmail registered as the platform's framework (`MHAL`), as stock Android's HAL does; the registration waits for #54 |
 | NFC | not started |  | SN220T |
 | Camera | works | 2026-12-21, devices-18, user; 2026-12-14, devices-4, user | braun finds all four: IMX906 main, OV50D40 ultrawide (0.6x), S5KJN5 telephoto (3.5x), IMX709 front; preview and photo on each on the shared image, focus through each motor (linux-perpetua #121; the ultrawide's and the front's motor supply in #139); colour from the stock tuning (chromatix-braun); video recording on the IMX906 |
 | Video decode | works | 2026-12-14, devices-4, probe | Iris with the phone's own `vpu40_2v.mbn` from the tail: H.264 frame for frame as the software decoder; HEVC, VP9 and encoding checked on the board kernel |
