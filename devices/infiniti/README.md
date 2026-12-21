@@ -23,6 +23,14 @@ its firmware/, with `SHA256SUMS`:
 | `ath12k/WCN7860/hw2.0/` | `modem` partition `image/peach/`, at the names ath12k asks for |
 | `qca/brhbtfw20.tlv`, `qca/brhbtnv20.bin` | `bluetooth` partition: the Brahma patch and NVM the device tree names. The patch must be the `.tlv`: a patch named in the device tree is sent as TLV, and the `.mbn` beside it is an ELF |
 
+reference/stock-audio/ holds the stock `odm` partition's
+`etc/acdbdata/acdb_cal.acdb`, from which the build makes the speaker
+protection's configuration and the voice call profile, and dsp/adsp/ the
+ADSP modules the speaker graph loads, with `SHA256SUMS`:
+`libtfadsp_sb5_5_rx.so`, `libtfadsp_sb5_5_tx.so` (NXP's TFA DSP speaker
+protection) and `nlc_bgth_v1_5.so` (OPLUS's post-processing), from `odm`'s
+`lib/rfsa/adsp`.
+
 ## Packaging
 
 `boot/build-boot.sh N [--name NAME]` builds kernel release N through
@@ -59,6 +67,8 @@ has proved itself. A kernel under test can still start from RAM with
 | `boot/tail/braun/imx709.toml`, `imx906.toml`, `ov50d40.toml`, `s5kjn5.toml` | braun's calibration files: each camera's role, zoom, focus travel and colour (see Camera) |
 | `boot/tail/phone.conf` | turns on dmail, hexagonrpcd and the USB runtime PM; steinerd starts over D-Bus |
 | `boot/tail/dmail/device.toml` | dmail's device file: Kaanapali's IPA data endpoints, the phone as its stock Android names it for VoLTE, and where it keeps the modem's feature map |
+| `boot/tail/phone.conf` | turns on hexagonrpcd, the ADSP's audio domain (`audio-pd=adsp`) and the USB runtime PM; steinerd starts over D-Bus |
+| `boot/tail/tfadsp-calibration.conf` | the speakers' factory resistance from persist for the speaker protection (services/audio/tfadsp-calibration) |
 
 The display and the GPU are one DRM device (the kernel no longer passes
 `msm.separate_gpu_kms`), so Denial picks the card and the render node by
@@ -74,6 +84,28 @@ Bluetooth is the WCN7860's other half, on hci_qca over SE18's UART. The
 bootloader passes no Bluetooth address, so the controller comes up
 unconfigured: radio-addr (services/radio/radio-addr), in every image, gives
 it one from the SoC serial.
+
+## Audio
+
+The card is `OnePlus-15` (UCM `kaanapali/OnePlus-15`). Two TFA9865
+amplifiers on the primary MI2S, SD1, play the top speaker (left slot, also
+the earpiece) and the bottom one (right slot). The ADSP runs stock's speaker
+protection before them: NXP's TFA DSP RX module, OPLUS's post-processing
+module, and the TX module, which takes the amplifiers' current and voltage
+from SD0 in the same graph (`audio/topology/OnePlus-15.m4`,
+services/audio/topology's `subgraph-device-i2s-tfadsp-playback.m4`). The
+build takes the modules' configuration from the stock ACDB with
+services/audio/voicegen's `acdbcal.py`; it carries the ACDB's nominal
+speaker resistance, 7.4 ohm. tfadsp-calibration replaces it with the
+phone's factory one from persist's `media/tfa_cali.bin` as the card comes;
+the kernel sends it again whenever the speaker graph opens
+(linux-perpetua, "ASoC: qcom: audioreach: keep the parameters a module
+parameter control sets"; without that, the 7.4 ohm stay).
+
+The microphones are the WCD9395's AMIC1 and AMIC5 on `TX_CODEC_DMA_TX_3`.
+Calls run the voice profile `audio/voice.toml` makes
+(services/audio/voicegen): the earpiece is the top amplifier in its receiver
+mode, the speakerphone both, Fluence Endfire on both microphones.
 
 ## Sensors
 
