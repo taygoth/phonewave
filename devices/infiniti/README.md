@@ -78,6 +78,7 @@ high or low) in its ultra low power state (`ambient_low_power`) while the
 display hardware is off, through system suspend too. Denial sets the switch for
 each always-on blank, lights the output once a minute for the clock, and clears
 it on wake. The image lets the video group write it.
+| `boot/tail/systemd/sleep.conf.d/70-phone-sleep.conf` | the kernel suspends to idle and resumes reliably (linux-perpetua #250): sleep is allowed |
 
 The display and the GPU are one DRM device (the kernel no longer passes
 `msm.separate_gpu_kms`), so Denial picks the card and the render node by
